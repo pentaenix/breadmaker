@@ -90,7 +90,7 @@
 .narration-action{position:relative;display:flex;min-width:0}
 .narration-action>button:first-child{flex:1;padding-inline-end:24px}
 .narration-action .narration-action-more{position:absolute;inset-inline-end:1px;top:1px;bottom:1px;width:23px;font-size:15px;padding:3px}
-.narration-view-submenu{padding-inline-start:12px;border-inline-start:1px solid var(--line);margin-inline-start:9px}
+.narration-view-submenu{padding-inline-start:12px}
 .narration-progress #narrationStop{margin-top:7px;font-size:11px}
 .narration-action-row:has(>button.hidden){grid-template-columns:1fr}
 .narration-recordings{display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto}
@@ -495,7 +495,7 @@
 /* View is a presentation-only manuscript preference surface. */
 .view-font-field{padding:5px 8px 7px;border-top:1px solid var(--line)}
 .view-font-field label{display:block;margin:0 0 5px;font-size:11px;color:var(--muted)}
-.view-font-field select{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:5px;padding:6px 7px;outline:0}
+.view-font-field select{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:5px;padding-block:6px;outline:0}
 .view-font-field select:focus{border-color:var(--accent)}
 .view-tooltip span+span{margin-top:4px}
 .view-tooltip strong{color:var(--text);font-weight:700}

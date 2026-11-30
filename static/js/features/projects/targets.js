@@ -248,7 +248,7 @@ async function openTargets(){
       <section class="project-settings-section targets-celebration-section">
         <h3 class="project-settings-section-title">${targetHtml('celebration')}</h3>
         ${targetsSwitch('chime','chime',draft.chime)}
-        <div id="targetsSounds" class="targets-sounds${draft.chime?'':' hidden'}"><div class="field"><label for="targetsSound">${targetHtml('sound')}</label><span class="narration-select"><select id="targetsSound">${targetsModel.sounds.map(name=>`<option${name===draft.sound?' selected':''}>${name}</option>`).join('')}</select><svg class="view-menu-chevron" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></span></div></div>
+        <div id="targetsSounds" class="targets-sounds${draft.chime?'':' hidden'}"><div class="field"><label for="targetsSound">${targetHtml('sound')}</label><span class="select-control"><select id="targetsSound">${targetsModel.sounds.map(name=>`<option${name===draft.sound?' selected':''}>${name}</option>`).join('')}</select><svg class="view-menu-chevron" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></span></div></div>
       </section>
       <section class="project-settings-section targets-history-section" id="targetsHistoryDetails">
         <button id="targetsHistoryToggle" type="button" class="project-settings-row" aria-haspopup="dialog"><span><b>${targetHtml('history')}…</b><small>${targetHtml('history_summary',{count:i18nNumber(achieved),total:i18nNumber(Object.keys(draft.entries).length)})}</small></span><span class="project-settings-row-caret" aria-hidden="true">›</span></button>

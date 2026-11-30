@@ -22972,47 +22972,47 @@
     },
     {
       "file": "static/js/features/manuscript/view.js",
-      "lines": 44,
+      "lines": 53,
       "symbols": [
         {
           "name": "applyManuscriptTextSize",
           "kind": "function",
-          "line": 10
+          "line": 19
         },
         {
           "name": "restoreManuscriptTextSize",
           "kind": "function",
-          "line": 18
+          "line": 27
         },
         {
           "name": "applyManuscriptFont",
           "kind": "function",
-          "line": 20
+          "line": 29
         },
         {
           "name": "restoreManuscriptFont",
           "kind": "function",
-          "line": 27
+          "line": 36
         },
         {
           "name": "positionViewPopover",
           "kind": "function",
-          "line": 28
+          "line": 37
         },
         {
           "name": "closeViewPopover",
           "kind": "function",
-          "line": 35
+          "line": 44
         },
         {
           "name": "toggleViewPopover",
           "kind": "function",
-          "line": 36
+          "line": 45
         },
         {
           "name": "restoreManuscriptUIState",
           "kind": "function",
-          "line": 41
+          "line": 50
         }
       ]
     },

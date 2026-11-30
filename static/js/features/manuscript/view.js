@@ -1,6 +1,15 @@
 // Manuscript view preferences and View popover presentation.
 
-$('#viewNarrationBtn')?.addEventListener('click',async()=>{try{await loadNarrationPreferences();const open=$('#viewNarrationMenu').classList.contains('hidden');$('#viewNarrationMenu').classList.toggle('hidden',!open);$('#viewNarrationBtn').setAttribute('aria-expanded',String(open));positionViewPopover()}catch(error){narrationFail(error)}});
+$('#viewNarrationBtn')?.addEventListener('click',()=>{
+  const menu=$('#viewNarrationMenu'),button=$('#viewNarrationBtn'),open=menu.classList.contains('hidden');
+  menu.classList.toggle('hidden',!open);button.setAttribute('aria-expanded',String(open));positionViewPopover();
+  if(open){
+    const controls=menu.querySelectorAll('button');controls.forEach(control=>control.disabled=true);
+    loadNarrationPreferences().finally(()=>{
+      if(!narrationPreferences.loading)controls.forEach(control=>control.disabled=false);
+    }).catch(narrationFail);
+  }
+});
 
 for(const [id,property] of [['viewNarrationPassage','passage'],['viewNarrationWord','word']]){
   $('#'+id)?.addEventListener('click',()=>{saveNarrationPreferences({[property]:!narrationPreview[property]}).then(positionViewPopover).catch(narrationFail)});

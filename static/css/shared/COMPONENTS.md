@@ -58,6 +58,7 @@ Here `quiet-button` owns the common control presentation and `recovery-backup-re
 | Intent | Canonical structure/helper | Notes |
 | --- | --- | --- |
 | Form field | `.field` containing a `label` plus `input`, `textarea`, or `select` | Reuse the shared field grammar instead of restyling inputs per feature. |
+| Native select with inset arrow | `.select-control` wrapping `select` and decorative `.view-menu-chevron` SVG | Keeps native selection and keyboard behavior; uses a 12px arrow inset and restores the native arrow in forced colors. |
 | Modal/dialog | `showModal()` / `showNestedModal()` in `core/ui.js` | Reuse the shared modal shell and action row; do not hand-roll an overlay/card for an ordinary dialog. |
 | Toast/status message | `toast()` in `core/ui.js` | Shared transient feedback path. |
 | Context menu | `openContextMenu()` in `core/ui.js` | Features own their menu item definitions; shared UI owns rendering, submenus, positioning, disabled/danger states, and hover help. |
