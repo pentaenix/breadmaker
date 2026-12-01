@@ -15,14 +15,13 @@ import platform
 import sys
 from urllib.parse import urlsplit
 
-_AZURE = 'http://azure.archive.ubuntu.com/ubuntu/'
-_AWS = 'http://us-east-2.ec2.archive.ubuntu.com/ubuntu/'
+_REGIONAL_ARCHIVES = (
+    'http://azure.archive.ubuntu.com/ubuntu/',
+    'http://us-east-1.ec2.archive.ubuntu.com/ubuntu/',
+    'http://us-east-2.ec2.archive.ubuntu.com/ubuntu/',
+)
 _ARCHIVE = 'https://archive.ubuntu.com/ubuntu/'
 _SECURITY = 'https://security.ubuntu.com/ubuntu/'
-_DEFAULT = {_AZURE: 'priority:1', _ARCHIVE: 'priority:2', _SECURITY: 'priority:3'}
-_PREFERRED = {_AZURE: 'priority:2', _ARCHIVE: 'priority:1', _SECURITY: 'priority:3'}
-_AWS_DEFAULT = {_AWS: 'priority:1', _ARCHIVE: 'priority:2', _SECURITY: 'priority:3'}
-_AWS_PREFERRED = {_AWS: 'priority:2', _ARCHIVE: 'priority:1', _SECURITY: 'priority:3'}
 
 
 def prefer_https_archive(text: str) -> str:
@@ -31,12 +30,13 @@ def prefer_https_archive(text: str) -> str:
             or len({row[0] for row in rows}) != 3):
         raise ValueError('CI_APT_MIRROR_LAYOUT_CHANGED')
     current = dict(rows)
-    if current in (_PREFERRED, _AWS_PREFERRED):
-        return text
-    if current == _DEFAULT:
-        original, preferred = _DEFAULT, _PREFERRED
-    elif current == _AWS_DEFAULT:
-        original, preferred = _AWS_DEFAULT, _AWS_PREFERRED
+    for regional in _REGIONAL_ARCHIVES:
+        original = {regional: 'priority:1', _ARCHIVE: 'priority:2', _SECURITY: 'priority:3'}
+        preferred = {**original, regional: 'priority:2', _ARCHIVE: 'priority:1'}
+        if current == preferred:
+            return text
+        if current == original:
+            break
     else:
         raise ValueError('CI_APT_MIRROR_LAYOUT_CHANGED')
     # Keep every original URI and all formatting outside the priority values.

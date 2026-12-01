@@ -98,6 +98,7 @@ AWS_DEFAULT=DEFAULT.replace('http://azure.archive.ubuntu.com/ubuntu/','http://us
 
 @pytest.mark.parametrize('source', [
     AWS_DEFAULT,
+    AWS_DEFAULT.replace('us-east-2', 'us-east-1'),
     '\n'+'\n'.join(reversed(AWS_DEFAULT.replace('\t','   ').splitlines()))+'\n\n',
 ])
 def test_ci_mirror_aws_prefers_existing_archive_and_preserves_other_bytes(source):
