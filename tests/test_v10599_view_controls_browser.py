@@ -1,12 +1,10 @@
 """View controls keep native interaction, immediate disclosure and shared spacing."""
-import pytest
 from playwright.sync_api import expect
 
 from tests.test_v10569_narration_browser import browser
 
 
-@pytest.mark.parametrize('local', [True, False], ids=['local', 'hosted'])
-def test_narration_disclosure_responds_before_preferences_and_stays_closed(tmp_path, local):
+def narration_disclosure(tmp_path, local):
     with browser(tmp_path, local=local) as (_, page, _):
         page.set_default_timeout(1500)
         pending = []
@@ -51,8 +49,7 @@ def test_narration_disclosure_responds_before_preferences_and_stays_closed(tmp_p
         expect(button).to_have_attribute('aria-expanded', 'false')
 
 
-@pytest.mark.parametrize('local', [True, False], ids=['local', 'hosted'])
-def test_font_select_arrow_has_room_and_preserves_native_selection(tmp_path, local):
+def font_select(tmp_path, local):
     with browser(tmp_path, local=local) as (_, page, _):
         page.set_default_timeout(1500)
         for width, theme in [(1280, 'light'), (900, 'dusk'), (390, 'dark')]:
@@ -80,3 +77,19 @@ def test_font_select_arrow_has_room_and_preserves_native_selection(tmp_path, loc
         page.emulate_media(forced_colors='active')
         expect(page.locator('#manuscriptFont + .view-menu-chevron')).to_be_hidden()
         assert page.locator('#manuscriptFont').evaluate('(el)=>getComputedStyle(el).appearance') == 'auto'
+
+
+def test_local_narration_disclosure_with_slow_preferences(tmp_path):
+    narration_disclosure(tmp_path, True)
+
+
+def test_hosted_narration_disclosure_with_slow_preferences(tmp_path):
+    narration_disclosure(tmp_path, False)
+
+
+def test_local_font_select_spacing_and_native_selection(tmp_path):
+    font_select(tmp_path, True)
+
+
+def test_hosted_font_select_spacing_and_native_selection(tmp_path):
+    font_select(tmp_path, False)
