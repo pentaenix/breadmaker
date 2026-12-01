@@ -99,6 +99,7 @@ AWS_DEFAULT=DEFAULT.replace('http://azure.archive.ubuntu.com/ubuntu/','http://us
 @pytest.mark.parametrize('source', [
     AWS_DEFAULT,
     AWS_DEFAULT.replace('us-east-2', 'us-east-1'),
+    AWS_DEFAULT.replace('us-east-2', 'us-west-2'),
     '\n'+'\n'.join(reversed(AWS_DEFAULT.replace('\t','   ').splitlines()))+'\n\n',
 ])
 def test_ci_mirror_aws_prefers_existing_archive_and_preserves_other_bytes(source):
@@ -131,10 +132,11 @@ def test_ci_mirror_aws_cli_writes_only_preference_once(monkeypatch,capsys):
 
 @pytest.mark.parametrize('source', [
     AWS_DEFAULT.replace('us-east-2','unreviewed-region'),
+    AWS_DEFAULT.replace('ec2.archive.ubuntu.com', 'ec2.archive.ubuntu.com.invalid'),
     AWS_DEFAULT.replace('https://archive.ubuntu.com/','https://untrusted.invalid/'),
     AWS_DEFAULT+AWS_DEFAULT.splitlines()[0]+'\n',
     AWS_DEFAULT.replace('priority:3','priority:1'),
 ])
-def test_ci_mirror_unobserved_regional_layout_still_requires_review(source):
+def test_ci_mirror_invalid_regional_layout_still_requires_review(source):
     with pytest.raises(ValueError,match='CI_APT_MIRROR_LAYOUT_CHANGED'):
         prefer_https_archive(source)

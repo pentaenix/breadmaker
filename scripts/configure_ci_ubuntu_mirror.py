@@ -15,10 +15,8 @@ import platform
 import sys
 from urllib.parse import urlsplit
 
-_REGIONAL_ARCHIVES = (
-    'http://azure.archive.ubuntu.com/ubuntu/',
-    'http://us-east-1.ec2.archive.ubuntu.com/ubuntu/',
-    'http://us-east-2.ec2.archive.ubuntu.com/ubuntu/',
+_REGIONAL_ARCHIVE = re.compile(
+    r'http://(?:azure|[a-z]{2}(?:-[a-z]+)+-[1-9][0-9]*\.ec2)\.archive\.ubuntu\.com/ubuntu/'
 )
 _ARCHIVE = 'https://archive.ubuntu.com/ubuntu/'
 _SECURITY = 'https://security.ubuntu.com/ubuntu/'
@@ -30,14 +28,15 @@ def prefer_https_archive(text: str) -> str:
             or len({row[0] for row in rows}) != 3):
         raise ValueError('CI_APT_MIRROR_LAYOUT_CHANGED')
     current = dict(rows)
-    for regional in _REGIONAL_ARCHIVES:
-        original = {regional: 'priority:1', _ARCHIVE: 'priority:2', _SECURITY: 'priority:3'}
-        preferred = {**original, regional: 'priority:2', _ARCHIVE: 'priority:1'}
-        if current == preferred:
-            return text
-        if current == original:
-            break
-    else:
+    regionals = [uri for uri in current if _REGIONAL_ARCHIVE.fullmatch(uri)]
+    if len(regionals) != 1:
+        raise ValueError('CI_APT_MIRROR_LAYOUT_CHANGED')
+    regional = regionals[0]
+    original = {regional: 'priority:1', _ARCHIVE: 'priority:2', _SECURITY: 'priority:3'}
+    preferred = {**original, regional: 'priority:2', _ARCHIVE: 'priority:1'}
+    if current == preferred:
+        return text
+    if current != original:
         raise ValueError('CI_APT_MIRROR_LAYOUT_CHANGED')
     # Keep every original URI and all formatting outside the priority values.
     return ''.join(line.replace(original[line.split()[0]], preferred[line.split()[0]])
