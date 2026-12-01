@@ -487,7 +487,7 @@ def test_browser_v41_task_draft_survives_nested_marker_and_later_is_reversible(l
         page.locator('#taskName').fill('Preserve this draft')
         page.locator('#taskDescription').fill('This description must survive creating a marker.')
 
-        page.locator('#taskCreateMarker').click()
+        page.get_by_label('Marker', exact=True).select_option(label='+ New marker…')
         expect(page.locator('#markerName')).to_be_visible()
         page.locator('#markerName').fill('Continuity')
         page.locator('#createMarkerConfirm').click()

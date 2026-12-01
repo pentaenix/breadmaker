@@ -71,7 +71,22 @@ function contextMenuItems(container,items,root){
   }
 }
 function positionContextSubmenu(row,submenu){submenu.style.display='block';submenu.style.visibility='hidden';submenu.style.position='fixed';const rowRect=row.getBoundingClientRect(),w=submenu.offsetWidth||230,h=submenu.offsetHeight||300;let left=rowRect.right+5;if(left+w>innerWidth-4)left=Math.max(4,rowRect.left-w-5);const top=Math.max(4,Math.min(rowRect.top-4,innerHeight-h-4));submenu.style.left=`${left}px`;submenu.style.top=`${top}px`;submenu.style.visibility='';submenu.style.display=''}
-function openContextMenu(x,y,items,{anchorRect=null,owner=document.activeElement}={}){
+let contextMenuDisclosureOwner=null;
+function setContextMenuDisclosureOwner(owner=null,toggle=false){
+  contextMenuDisclosureOwner?.node.setAttribute('aria-expanded','false');
+  contextMenuDisclosureOwner=owner?.matches?.('button[aria-haspopup="menu"]')&&owner.querySelector('.view-menu-chevron')?{node:owner,toggle}:null;
+  contextMenuDisclosureOwner?.node.setAttribute('aria-expanded','true');
+}
+// Existing dismissal paths all hide this root, including Escape and modal cleanup.
+new MutationObserver(()=>{if($('#contextMenu').classList.contains('hidden'))setContextMenuDisclosureOwner()}).observe($('#contextMenu'),{attributes:true,attributeFilter:['class']});
+function openContextMenu(x,y,items,{anchorRect=null,owner=document.activeElement,toggle=false}={}){
+  if(toggle&&contextMenuDisclosureOwner?.node===owner&&!$('#contextMenu').classList.contains('hidden')){
+    hideContextMenuTip();
+    $('#contextMenu').classList.add('hidden');
+    setContextMenuDisclosureOwner();
+    return;
+  }
+  setContextMenuDisclosureOwner(owner,toggle);
   hideContextMenuTip();modalMenuOwner=!$('#modal').classList.contains('hidden')&&$('#modal').contains(owner)?{node:owner,revision:modalRevision}:null;
   if(typeof setPhoneRailMenuOwner==='function')setPhoneRailMenuOwner(modalMenuOwner?null:owner);
   if(modalMenuOwner)$('#modal').setAttribute('aria-owns','contextMenu');else $('#modal').removeAttribute('aria-owns');
@@ -150,7 +165,11 @@ function closeTransientUI() {
 
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest('#projectMenu') && !e.target.closest('#projectSubmenu') && !e.target.closest('#brandButton')) hideProjectMenu();
-  if (!e.target.closest('.context-menu')) { hideContextMenuTip(); $('#contextMenu').classList.add('hidden'); }
+  const disclosure=contextMenuDisclosureOwner;
+  if (!e.target.closest('.context-menu') && !(disclosure?.toggle && disclosure.node.contains(e.target))) {
+    hideContextMenuTip();
+    $('#contextMenu').classList.add('hidden');
+  }
   if (!e.target.closest('.quick-open') && !e.target.closest('#quickOpenBtn')) $('#quickOpen').classList.add('hidden');
   if (!e.target.closest('.manuscript-view-control')) closeViewPopover();
   if (!e.target.closest('.canvas-view-control')) closeCanvasViewPopover();

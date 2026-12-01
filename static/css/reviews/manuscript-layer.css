@@ -92,7 +92,7 @@
 .manuscript-review-completed-section{border-top:1px solid var(--line);margin-top:4px}
 .manuscript-review-completed-toggle{width:100%;height:34px;border:0;background:transparent;color:var(--muted);padding:0 11px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10.5px;text-align:left}
 .manuscript-review-completed-toggle:hover,.manuscript-review-completed-toggle:focus-visible{background:var(--surface2);color:var(--text);outline:0}
-.manuscript-review-completed-toggle span:last-child{font-variant-numeric:tabular-nums}
+.manuscript-review-completed-toggle span:last-of-type{margin-inline-start:auto;font-variant-numeric:tabular-nums}
 .manuscript-review-completed-list{border-top:1px solid var(--line)}
 .manuscript-review-active-empty{min-height:76px}
 

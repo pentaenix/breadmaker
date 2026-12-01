@@ -98,7 +98,7 @@ function sceneSelectionPlan(items){
   if(canRemove)return {kind:'remove',sceneId,scene,label:'Remove from Scene',canRemove:true,removeBlockIds};
   return {kind:'inside',sceneId,scene,label:'Remove from Scene',disabled:true,reason:'Select from the beginning or end of the Scene to remove prose from it.',canRemove:false,removeBlockIds};
 }
-function syncSelectionSceneAction(items){const button=$('#selectionToolbar [data-selection-action="scene"]');if(!button)return;const plan=sceneSelectionPlan(items);button.textContent=i18nSource(plan.label||'Scene');button.disabled=!!plan.disabled;button.title=i18nSource(plan.reason||'')}
+function syncSelectionSceneAction(items){const button=$('#selectionToolbar [data-selection-action="scene"]');if(!button)return;const plan=sceneSelectionPlan(items);button.classList.toggle('hidden',plan.kind==='inside');button.textContent=i18nSource(plan.label||'Scene');button.disabled=!!plan.disabled;button.title=i18nSource(plan.reason||'')}
 async function createSceneFromSelection(items,{forceRemove=false}={}){
   const initialPlan=sceneSelectionPlan(items);if(forceRemove&&!initialPlan.canRemove){toast(initialPlan.reason||'Select prose from the beginning or end of a Scene to remove it.');return}if(!forceRemove&&initialPlan.disabled){if(initialPlan.reason)toast(initialPlan.reason);return}
   await preserveManuscriptViewport(async()=>{

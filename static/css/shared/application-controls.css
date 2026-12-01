@@ -1,9 +1,18 @@
+/* Shared disclosure arrows follow the opener's expanded state. */
+.view-menu-chevron{display:block;width:10px;height:6px;flex:none;color:var(--muted);overflow:visible;transition:transform .12s ease}
+.view-menu-chevron path{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+[aria-expanded="true"]>.view-menu-chevron{transform:rotate(180deg)}
+
 /* Native selects retain keyboard/OS behavior with the shared inset chevron. */
 .select-control{display:block;position:relative;width:100%;min-width:0}
 .select-control>select{appearance:none;-webkit-appearance:none;padding-inline:10px 36px}
 .select-control>.view-menu-chevron{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);pointer-events:none}
 .select-control>select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(forced-colors:active){.select-control>select{appearance:auto;-webkit-appearance:auto}.select-control>.view-menu-chevron{display:none}}
+
+.collection-item-open{display:flex;align-items:center;gap:5px;flex:1;min-width:0;padding:2px 0;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;text-align:start}
+.collection-item-open:focus-visible{outline-offset:-2px!important}
+:is(.canvas-rail,.maps-sidebar,.review-sidebar).collapsed .collection-item-open{justify-content:center}
 
 /* 7.0.1 — searchable application language picker. */
 .modal-card:has(.language-picker){width:min(540px,calc(100% - 30px))}

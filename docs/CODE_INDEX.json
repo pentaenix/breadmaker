@@ -16854,7 +16854,7 @@
     },
     {
       "file": "static/js/core/collections.js",
-      "lines": 132,
+      "lines": 140,
       "symbols": [
         {
           "name": "phoneRailOwnsMenu",
@@ -16892,29 +16892,34 @@
           "line": 77
         },
         {
+          "name": "preserveCollectionItemFocus",
+          "kind": "function",
+          "line": 81
+        },
+        {
           "name": "ownsPhoneCommandMenu",
           "kind": "function",
-          "line": 84
+          "line": 92
         },
         {
           "name": "resetPhoneCommandMenu",
           "kind": "function",
-          "line": 85
+          "line": 93
         },
         {
           "name": "openPhoneCommandMenu",
           "kind": "function",
-          "line": 93
+          "line": 101
         },
         {
           "name": "syncPhoneWorkspaceName",
           "kind": "function",
-          "line": 119
+          "line": 127
         },
         {
           "name": "syncPhoneViewport",
           "kind": "function",
-          "line": 124
+          "line": 132
         }
       ]
     },
@@ -17402,7 +17407,7 @@
     },
     {
       "file": "static/js/core/ui.js",
-      "lines": 327,
+      "lines": 346,
       "symbols": [
         {
           "name": "runtimeSupports",
@@ -17480,164 +17485,169 @@
           "line": 73
         },
         {
+          "name": "setContextMenuDisclosureOwner",
+          "kind": "function",
+          "line": 75
+        },
+        {
           "name": "openContextMenu",
           "kind": "function",
-          "line": 74
+          "line": 82
         },
         {
           "name": "closeModal",
           "kind": "function",
-          "line": 80
+          "line": 95
         },
         {
           "name": "dismissModalTree",
           "kind": "function",
-          "line": 90
+          "line": 105
         },
         {
           "name": "confirmDialog",
           "kind": "function",
-          "line": 99
+          "line": 114
         },
         {
           "name": "textDialog",
           "kind": "function",
-          "line": 106
+          "line": 121
         },
         {
           "name": "passwordDialog",
           "kind": "function",
-          "line": 115
+          "line": 130
         },
         {
           "name": "closeTransientUI",
           "kind": "function",
-          "line": 138
+          "line": 153
         },
         {
           "name": "userAvatarHash",
           "kind": "function",
-          "line": 160
+          "line": 179
         },
         {
           "name": "userAvatarSeed",
           "kind": "function",
-          "line": 162
+          "line": 181
         },
         {
           "name": "userAvatarPalette",
           "kind": "function",
-          "line": 163
+          "line": 182
         },
         {
           "name": "userAvatarLineSvg",
           "kind": "function",
-          "line": 170
+          "line": 189
         },
         {
           "name": "addSegment",
           "kind": "function",
-          "line": 172
+          "line": 191
         },
         {
           "name": "userAvatarMarkup",
           "kind": "function",
-          "line": 190
+          "line": 209
         },
         {
           "name": "renderUserProfile",
           "kind": "function",
-          "line": 194
+          "line": 213
         },
         {
           "name": "loadUserProfile",
           "kind": "function",
-          "line": 199
+          "line": 218
         },
         {
           "name": "renderUserProfilePopover",
           "kind": "function",
-          "line": 206
+          "line": 225
         },
         {
           "name": "closeUserProfilePopover",
           "kind": "function",
-          "line": 221
+          "line": 240
         },
         {
           "name": "toggleUserProfilePopover",
           "kind": "function",
-          "line": 222
+          "line": 241
         },
         {
           "name": "openCreateLocalProfile",
           "kind": "function",
-          "line": 223
+          "line": 242
         },
         {
           "name": "create",
           "kind": "function",
-          "line": 227
+          "line": 246
         },
         {
           "name": "normalizeLocalProfileAvatar",
           "kind": "function",
-          "line": 230
+          "line": 249
         },
         {
           "name": "openLocalProfileEditor",
           "kind": "function",
-          "line": 244
+          "line": 263
         },
         {
           "name": "renderPreview",
           "kind": "function",
-          "line": 249
+          "line": 268
         },
         {
           "name": "setTheme",
           "kind": "function",
-          "line": 262
+          "line": 281
         },
         {
           "name": "setSaveState",
           "kind": "function",
-          "line": 277
+          "line": 296
         },
         {
           "name": "i18nLocale",
           "kind": "function",
-          "line": 283
+          "line": 302
         },
         {
           "name": "i18nNumber",
           "kind": "function",
-          "line": 285
+          "line": 304
         },
         {
           "name": "i18nDate",
           "kind": "function",
-          "line": 286
+          "line": 305
         },
         {
           "name": "i18nDateTime",
           "kind": "function",
-          "line": 287
+          "line": 306
         },
         {
           "name": "i18nTime",
           "kind": "function",
-          "line": 288
+          "line": 307
         },
         {
           "name": "i18nCount",
           "kind": "function",
-          "line": 289
+          "line": 308
         },
         {
           "name": "refreshRuntimeLocalizedUi",
           "kind": "function",
-          "line": 290
+          "line": 309
         }
       ]
     },
@@ -18906,7 +18916,7 @@
     },
     {
       "file": "static/js/features/canvas/nodes.js",
-      "lines": 459,
+      "lines": 471,
       "symbols": [
         {
           "name": "canvasShapeIcon",
@@ -19004,599 +19014,604 @@
           "line": 34
         },
         {
-          "name": "backgroundChoiceValue",
+          "name": "dismissCanvasPalette",
           "kind": "function",
           "line": 38
         },
         {
+          "name": "backgroundChoiceValue",
+          "kind": "function",
+          "line": 49
+        },
+        {
           "name": "iconChoiceValue",
           "kind": "function",
-          "line": 39
+          "line": 51
         },
         {
           "name": "backgroundChoiceOptions",
           "kind": "function",
-          "line": 40
+          "line": 52
         },
         {
           "name": "iconChoiceOptions",
           "kind": "function",
-          "line": 41
+          "line": 53
         },
         {
           "name": "backgroundValues",
           "kind": "function",
-          "line": 42
+          "line": 54
         },
         {
           "name": "automaticCanvasTextColor",
           "kind": "function",
-          "line": 43
+          "line": 55
         },
         {
           "name": "developmentalTileTextColor",
           "kind": "function",
-          "line": 44
+          "line": 56
         },
         {
           "name": "iconValues",
           "kind": "function",
-          "line": 45
+          "line": 57
         },
         {
           "name": "canvasDrawDefaults",
           "kind": "function",
-          "line": 46
+          "line": 58
         },
         {
           "name": "beginCanvasCardDraw",
           "kind": "function",
-          "line": 47
+          "line": 59
         },
         {
           "name": "cancel",
           "kind": "function",
-          "line": 53
+          "line": 65
         },
         {
           "name": "cleanup",
           "kind": "function",
-          "line": 54
+          "line": 66
         },
         {
           "name": "figureDrawDefaults",
           "kind": "function",
-          "line": 56
+          "line": 68
         },
         {
           "name": "figureDragBounds",
           "kind": "function",
-          "line": 57
+          "line": 69
         },
         {
           "name": "snapLineFigureEndpoint",
           "kind": "function",
-          "line": 58
+          "line": 70
         },
         {
           "name": "lineFigureEndpoint",
           "kind": "function",
-          "line": 59
+          "line": 71
         },
         {
           "name": "lineFigureGeometryFromEndpoints",
           "kind": "function",
-          "line": 60
+          "line": 72
         },
         {
           "name": "beginCanvasFigureDraw",
           "kind": "function",
-          "line": 61
+          "line": 73
         },
         {
           "name": "paint",
           "kind": "function",
-          "line": 64
+          "line": 76
         },
         {
           "name": "canvasNodePayload",
           "kind": "function",
-          "line": 69
+          "line": 81
         },
         {
           "name": "createNodeAt",
           "kind": "function",
-          "line": 70
+          "line": 82
         },
         {
           "name": "createRoutingPoint",
           "kind": "function",
-          "line": 71
+          "line": 83
         },
         {
           "name": "numericLabelAnchor",
           "kind": "function",
-          "line": 72
+          "line": 84
         },
         {
           "name": "nextNumericLabelValue",
           "kind": "function",
-          "line": 73
+          "line": 85
         },
         {
           "name": "indexUsesThemeColors",
           "kind": "function",
-          "line": 74
+          "line": 86
         },
         {
           "name": "indexThemeColors",
           "kind": "function",
-          "line": 75
+          "line": 87
         },
         {
           "name": "createLabelNode",
           "kind": "function",
-          "line": 76
+          "line": 88
         },
         {
           "name": "noteLabelInteraction",
           "kind": "function",
-          "line": 77
+          "line": 89
         },
         {
           "name": "labelFontSize",
           "kind": "function",
-          "line": 78
+          "line": 90
         },
         {
           "name": "validCanvasLabel",
           "kind": "function",
-          "line": 79
+          "line": 91
         },
         {
           "name": "canvasOrderNodes",
           "kind": "function",
-          "line": 80
+          "line": 92
         },
         {
           "name": "canvasOrderGap",
           "kind": "function",
-          "line": 81
+          "line": 93
         },
         {
           "name": "canvasOrderPositions",
           "kind": "function",
-          "line": 82
+          "line": 94
         },
         {
           "name": "orderSelectedCanvasNodes",
           "kind": "function",
-          "line": 89
+          "line": 101
         },
         {
           "name": "canvasOrderMenuItems",
           "kind": "function",
-          "line": 92
+          "line": 104
         },
         {
           "name": "wireCanvasNodeContextMenu",
           "kind": "function",
-          "line": 93
+          "line": 105
         },
         {
           "name": "chooseNewCanvasImage",
           "kind": "function",
-          "line": 97
+          "line": 109
         },
         {
           "name": "chooseCanvasImageReplacement",
           "kind": "function",
-          "line": 98
+          "line": 110
         },
         {
           "name": "renderedNodeSize",
           "kind": "function",
-          "line": 100
+          "line": 112
         },
         {
           "name": "syncRenderedNodeSize",
           "kind": "function",
-          "line": 101
+          "line": 113
         },
         {
           "name": "nodePorts",
           "kind": "function",
-          "line": 102
+          "line": 114
         },
         {
           "name": "cardDisplayMode",
           "kind": "function",
-          "line": 103
+          "line": 115
         },
         {
           "name": "cardDisplayIcon",
           "kind": "function",
-          "line": 104
+          "line": 116
         },
         {
           "name": "cardDisplayControl",
           "kind": "function",
-          "line": 105
+          "line": 117
         },
         {
           "name": "hideCardDisplayTip",
           "kind": "function",
-          "line": 107
+          "line": 119
         },
         {
           "name": "showCardDisplayTip",
           "kind": "function",
-          "line": 108
+          "line": 120
         },
         {
           "name": "wireCardDisplayControl",
           "kind": "function",
-          "line": 109
+          "line": 121
         },
         {
           "name": "cardTextAlign",
           "kind": "function",
-          "line": 110
+          "line": 122
         },
         {
           "name": "cardTextAlignIcon",
           "kind": "function",
-          "line": 111
+          "line": 123
         },
         {
           "name": "cardTextAlignControl",
           "kind": "function",
-          "line": 112
+          "line": 124
         },
         {
           "name": "wireCardTextAlignControl",
           "kind": "function",
-          "line": 113
+          "line": 125
         },
         {
           "name": "figureLayer",
           "kind": "function",
-          "line": 114
+          "line": 126
         },
         {
           "name": "figureBorderWidth",
           "kind": "function",
-          "line": 115
+          "line": 127
         },
         {
           "name": "figureLineCoord",
           "kind": "function",
-          "line": 116
+          "line": 128
         },
         {
           "name": "figureLineLocalEndpoints",
           "kind": "function",
-          "line": 117
+          "line": 129
         },
         {
           "name": "figureLineCanvasEndpoints",
           "kind": "function",
-          "line": 118
+          "line": 130
         },
         {
           "name": "figureArtMarkup",
           "kind": "function",
-          "line": 119
+          "line": 131
         },
         {
           "name": "figureLineHandlesMarkup",
           "kind": "function",
-          "line": 120
+          "line": 132
         },
         {
           "name": "syncLineFigureElement",
           "kind": "function",
-          "line": 121
+          "line": 133
         },
         {
           "name": "applyNodeVisualStyle",
           "kind": "function",
-          "line": 122
+          "line": 134
         },
         {
           "name": "renderNodes",
           "kind": "function",
-          "line": 129
+          "line": 141
         },
         {
           "name": "canvasSelectedEdgeIds",
           "kind": "function",
-          "line": 149
+          "line": 161
         },
         {
           "name": "clearCanvasEdgeSelection",
           "kind": "function",
-          "line": 150
+          "line": 162
         },
         {
           "name": "setCanvasEdgeSelection",
           "kind": "function",
-          "line": 151
+          "line": 163
         },
         {
           "name": "selectOnlyNode",
           "kind": "function",
-          "line": 152
+          "line": 164
         },
         {
           "name": "toggleNodeSelection",
           "kind": "function",
-          "line": 153
+          "line": 165
         },
         {
           "name": "renderNodeSelection",
           "kind": "function",
-          "line": 154
+          "line": 166
         },
         {
           "name": "canvasMultiModifier",
           "kind": "function",
-          "line": 155
+          "line": 167
         },
         {
           "name": "wireNode",
           "kind": "function",
-          "line": 156
+          "line": 168
         },
         {
           "name": "developmentalLaneContains",
           "kind": "function",
-          "line": 188
+          "line": 200
         },
         {
           "name": "developmentalStageContains",
           "kind": "function",
-          "line": 189
+          "line": 201
         },
         {
           "name": "refreshDevelopmentalDirtyState",
           "kind": "function",
-          "line": 190
+          "line": 202
         },
         {
           "name": "persistDevelopmentalLayout",
           "kind": "function",
-          "line": 191
+          "line": 203
         },
         {
           "name": "startDevelopmentalLaneDrag",
           "kind": "function",
-          "line": 192
+          "line": 204
         },
         {
           "name": "restore",
           "kind": "function",
-          "line": 195
+          "line": 207
         },
         {
           "name": "clearVisual",
           "kind": "function",
-          "line": 197
+          "line": 209
         },
         {
           "name": "startDevelopmentalDeskStructuralDrag",
           "kind": "function",
-          "line": 202
+          "line": 214
         },
         {
           "name": "chooseDevelopmentalSceneChapter",
           "kind": "function",
-          "line": 211
+          "line": 223
         },
         {
           "name": "promoteDevelopmentalPlanningCard",
           "kind": "function",
-          "line": 212
+          "line": 224
         },
         {
           "name": "startNodeGroupDrag",
           "kind": "function",
-          "line": 213
+          "line": 225
         },
         {
           "name": "startFigureLineEndpointDrag",
           "kind": "function",
-          "line": 220
+          "line": 232
         },
         {
           "name": "startNodeResize",
           "kind": "function",
-          "line": 227
+          "line": 239
         },
         {
           "name": "persistCanvasNodeContent",
           "kind": "function",
-          "line": 233
+          "line": 245
         },
         {
           "name": "queueNodeSave",
           "kind": "function",
-          "line": 240
+          "line": 252
         },
         {
           "name": "flushPendingCanvasNodeSaves",
           "kind": "function",
-          "line": 249
+          "line": 261
         },
         {
           "name": "canvasCopyEligibleNodes",
           "kind": "function",
-          "line": 254
+          "line": 266
         },
         {
           "name": "copyCanvasCards",
           "kind": "function",
-          "line": 256
+          "line": 268
         },
         {
           "name": "canvasPasteAnchor",
           "kind": "function",
-          "line": 265
+          "line": 277
         },
         {
           "name": "pasteCanvasCards",
           "kind": "function",
-          "line": 270
+          "line": 282
         },
         {
           "name": "cancelCanvasPan",
           "kind": "function",
-          "line": 284
+          "line": 296
         },
         {
           "name": "beginCanvasPan",
           "kind": "function",
-          "line": 285
+          "line": 297
         },
         {
           "name": "capture",
           "kind": "function",
-          "line": 289
+          "line": 301
         },
         {
           "name": "move",
           "kind": "function",
-          "line": 291
+          "line": 303
         },
         {
           "name": "finish",
           "kind": "function",
-          "line": 297
+          "line": 309
         },
         {
           "name": "canvasEdgeFullyInsideRect",
           "kind": "function",
-          "line": 313
+          "line": 325
         },
         {
           "name": "beginCanvasLasso",
           "kind": "function",
-          "line": 318
+          "line": 330
         },
         {
           "name": "updateSelection",
           "kind": "function",
-          "line": 322
+          "line": 334
         },
         {
           "name": "scrollDelta",
           "kind": "function",
-          "line": 323
+          "line": 335
         },
         {
           "name": "autoScroll",
           "kind": "function",
-          "line": 324
+          "line": 336
         },
         {
           "name": "restoreCanvasSpaceTypingSnapshot",
           "kind": "function",
-          "line": 339
+          "line": 351
         },
         {
           "name": "canvasPopulateCatalog",
           "kind": "function",
-          "line": 365
+          "line": 377
         },
         {
           "name": "canvasPopulateMenuItems",
           "kind": "function",
-          "line": 366
+          "line": 378
         },
         {
           "name": "afterCanvasPaint",
           "kind": "function",
-          "line": 367
+          "line": 379
         },
         {
           "name": "settlePopulatedRows",
           "kind": "function",
-          "line": 368
+          "line": 380
         },
         {
           "name": "populateCanvas",
           "kind": "function",
-          "line": 378
+          "line": 390
         },
         {
           "name": "quickCreateNode",
           "kind": "function",
-          "line": 392
+          "line": 404
         },
         {
           "name": "quickCreateFigure",
           "kind": "function",
-          "line": 393
+          "line": 405
         },
         {
           "name": "releaseCanvasSpacePan",
           "kind": "function",
-          "line": 394
+          "line": 406
         },
         {
           "name": "resetCanvasPan",
           "kind": "function",
-          "line": 398
+          "line": 410
         },
         {
           "name": "normalizeColor",
           "kind": "function",
-          "line": 400
+          "line": 412
         },
         {
           "name": "updateSelectionInspector",
           "kind": "function",
-          "line": 402
+          "line": 414
         },
         {
           "name": "applyNodePatch",
           "kind": "function",
-          "line": 403
+          "line": 415
         },
         {
           "name": "openNodeInspector",
           "kind": "function",
-          "line": 406
+          "line": 418
         },
         {
           "name": "loadLinks",
           "kind": "function",
-          "line": 410
+          "line": 422
         },
         {
           "name": "mixedChoice",
           "kind": "function",
-          "line": 427
+          "line": 439
         },
         {
           "name": "mixedValue",
           "kind": "function",
-          "line": 428
+          "line": 440
         },
         {
           "name": "openMultiNodeInspector",
           "kind": "function",
-          "line": 429
+          "line": 441
         },
         {
           "name": "bulk",
           "kind": "function",
-          "line": 432
+          "line": 444
         },
         {
           "name": "deleteSelectedNodes",
           "kind": "function",
-          "line": 436
+          "line": 448
         }
       ]
     },
@@ -26785,7 +26800,7 @@
     },
     {
       "file": "static/js/features/tasks.js",
-      "lines": 176,
+      "lines": 184,
       "symbols": [
         {
           "name": "manuscriptLinkDraftFromSelection",
@@ -26883,79 +26898,84 @@
           "line": 86
         },
         {
-          "name": "restoreTaskUIState",
+          "name": "syncTaskFilterButtons",
           "kind": "function",
           "line": 87
         },
         {
+          "name": "restoreTaskUIState",
+          "kind": "function",
+          "line": 94
+        },
+        {
           "name": "setTaskStatus",
           "kind": "function",
-          "line": 92
+          "line": 99
         },
         {
           "name": "unarchiveTask",
           "kind": "function",
-          "line": 107
+          "line": 114
         },
         {
           "name": "duplicateTask",
           "kind": "function",
-          "line": 108
+          "line": 115
         },
         {
           "name": "deleteTask",
           "kind": "function",
-          "line": 109
+          "line": 116
         },
         {
           "name": "refreshTaskLinks",
           "kind": "function",
-          "line": 110
+          "line": 117
         },
         {
           "name": "openMilestoneWebLink",
           "kind": "function",
-          "line": 111
+          "line": 118
         },
         {
           "name": "openTaskDetails",
           "kind": "function",
-          "line": 116
+          "line": 123
         },
         {
           "name": "progress",
           "kind": "function",
-          "line": 130
+          "line": 137
         },
         {
           "name": "updateMilestoneProgress",
           "kind": "function",
-          "line": 131
+          "line": 138
         },
         {
           "name": "refreshMilestoneLinks",
           "kind": "function",
-          "line": 132
+          "line": 139
         },
         {
           "name": "saveMilestoneField",
           "kind": "function",
-          "line": 133
+          "line": 140
         },
         {
           "name": "renderMilestones",
           "kind": "function",
-          "line": 134
+          "line": 141
         },
         {
           "name": "focusMilestoneDescriptionIfIdle",
           "kind": "function",
-          "line": 166
+          "line": 173
         },
         {
           "name": "addMilestone",
           "kind": "function",
-          "line": 170
+          "line": 177
         }
       ]
     }

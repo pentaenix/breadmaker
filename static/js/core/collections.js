@@ -79,6 +79,14 @@ function appendCollectionQuickAdd(container,label,onClick){
   if(!container)return;const wrap=document.createElement('div');wrap.className='collection-quick-add-row';const button=document.createElement('button');button.type='button';button.className='collection-quick-add';button.title=label;button.setAttribute('aria-label',label);button.innerHTML='<span aria-hidden="true">+</span>';button.onclick=event=>{event.preventDefault();event.stopPropagation();onClick()};wrap.appendChild(button);container.appendChild(wrap);
 }
 
+function preserveCollectionItemFocus(container){
+  const focused=document.activeElement;
+  const key=container.contains(focused)?focused.dataset.collectionOpen:null;
+  return ()=>{
+    if(key)container.querySelector(`[data-collection-open="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
+  };
+}
+
 // Phone menus retain the existing command owners, menu renderer and undo fences.
 let phoneCommandMenuOwner=null,phoneCommandMenuLabel=null;
 function ownsPhoneCommandMenu(){return phoneCommandMenuOwner&&!$('#contextMenu').classList.contains('hidden')&&$('#contextMenu button')?.dataset.phoneCommandOwner===phoneCommandMenuOwner.id}

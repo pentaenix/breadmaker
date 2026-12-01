@@ -30,9 +30,6 @@
 /* 4.12.10 Manuscript View menu + persistent accessibility text size */
 .manuscript-view-control{position:relative;display:flex;align-items:center}
 .view-menu-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
-.view-menu-chevron{display:block;width:10px;height:6px;flex:none;color:var(--muted);overflow:visible;transition:transform .12s ease}
-.view-menu-chevron path{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.view-menu-button[aria-expanded="true"] .view-menu-chevron{transform:rotate(180deg)}
 .view-popover{position:fixed;z-index:135;width:254px;padding:6px;background:var(--surface);border:1px solid var(--line2);border-radius:8px;box-shadow:var(--shadow)}
 .view-popover-action{display:block;width:100%;border:0;background:transparent;color:var(--text);text-align:left;padding:8px 9px;border-radius:5px}
 .view-popover-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px}.view-popover-check{opacity:0;color:var(--accent);font-weight:800}.view-popover-toggle[aria-checked="true"] .view-popover-check{opacity:1}
