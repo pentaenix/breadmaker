@@ -155,20 +155,20 @@
         "c": "1e23bef29f698095b9e2a213402d2af2ce6d65e8"
       },
       {
-        "C": "Q1W9piTcgyubhrducJCMM7+qErDxo=",
+        "C": "Q1AQ1Av871+Wckmh86XK5imayowws=",
         "P": "openssl-4.0-libcrypto",
-        "V": "4.0.3-r8",
+        "V": "4.0.4-r0",
         "A": "x86_64",
         "o": "openssl-4.0",
-        "c": "53fb2f6751f832fa61ddba06cb8a40dbba5f409f"
+        "c": "6bc5853aba9b1b94dad168bc05bd20dd86d46ca8"
       },
       {
-        "C": "Q1arwi4n4L3VZ3S8YJ6P4WwY/7JjY=",
+        "C": "Q1VSzyp6rtsXvK7leYY6TH1jLu9js=",
         "P": "openssl-4.0-libssl",
-        "V": "4.0.3-r8",
+        "V": "4.0.4-r0",
         "A": "x86_64",
         "o": "openssl-4.0",
-        "c": "53fb2f6751f832fa61ddba06cb8a40dbba5f409f"
+        "c": "6bc5853aba9b1b94dad168bc05bd20dd86d46ca8"
       },
       {
         "C": "Q1K5CR6PVd/wWU++lG1SG1MRrQkJA=",
@@ -253,5 +253,5 @@
     ]
   },
   "zlib_runtime": "1.3.2.1-motley",
-  "openssl_runtime": "OpenSSL 4.0.3 29 Sep 2026"
+  "openssl_runtime": "OpenSSL 4.0.4 1 Dec 2026"
 }
