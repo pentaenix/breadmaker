@@ -23148,6 +23148,82 @@
       ]
     },
     {
+      "file": "static/js/features/maps/line-connections.js",
+      "lines": 248,
+      "symbols": [
+        {
+          "name": "mapLineConnectSegments",
+          "kind": "function",
+          "line": 5
+        },
+        {
+          "name": "bindMapLineConnections",
+          "kind": "function",
+          "line": 23
+        },
+        {
+          "name": "hide",
+          "kind": "function",
+          "line": 32
+        },
+        {
+          "name": "placeHandle",
+          "kind": "function",
+          "line": 41
+        },
+        {
+          "name": "leaveTrack",
+          "kind": "function",
+          "line": 55
+        },
+        {
+          "name": "updateHover",
+          "kind": "function",
+          "line": 63
+        },
+        {
+          "name": "updateShift",
+          "kind": "function",
+          "line": 104
+        },
+        {
+          "name": "renderMapLineConnectHandles",
+          "kind": "function",
+          "line": 120
+        },
+        {
+          "name": "wireMapLineConnectionDrag",
+          "kind": "function",
+          "line": 149
+        },
+        {
+          "name": "cleanup",
+          "kind": "function",
+          "line": 168
+        },
+        {
+          "name": "move",
+          "kind": "function",
+          "line": 177
+        },
+        {
+          "name": "finish",
+          "kind": "function",
+          "line": 194
+        },
+        {
+          "name": "cancel",
+          "kind": "function",
+          "line": 212
+        },
+        {
+          "name": "createMapLinePointConnection",
+          "kind": "function",
+          "line": 226
+        }
+      ]
+    },
+    {
       "file": "static/js/features/maps/metro.js",
       "lines": 206,
       "symbols": [
@@ -23781,7 +23857,7 @@
     },
     {
       "file": "static/js/features/maps/workspace.js",
-      "lines": 585,
+      "lines": 568,
       "symbols": [
         {
           "name": "mapRailLabel",
@@ -23796,307 +23872,307 @@
         {
           "name": "mapLineById",
           "kind": "function",
-          "line": 12
+          "line": 11
         },
         {
           "name": "mapItemById",
           "kind": "function",
-          "line": 14
+          "line": 13
         },
         {
           "name": "mapPercent",
           "kind": "function",
-          "line": 15
+          "line": 14
         },
         {
           "name": "mapPosition",
           "kind": "function",
-          "line": 16
+          "line": 15
         },
         {
           "name": "mapLinePosition",
           "kind": "function",
-          "line": 23
+          "line": 22
         },
         {
           "name": "svgNode",
           "kind": "function",
-          "line": 27
+          "line": 26
         },
         {
           "name": "mapMapById",
           "kind": "function",
-          "line": 28
+          "line": 27
         },
         {
           "name": "mapThemeColors",
           "kind": "function",
-          "line": 29
+          "line": 28
         },
         {
           "name": "applyMapTheme",
           "kind": "function",
-          "line": 36
+          "line": 35
         },
         {
           "name": "restoreMapsUIState",
           "kind": "function",
-          "line": 37
+          "line": 36
         },
         {
           "name": "mapViewportKey",
           "kind": "function",
-          "line": 48
+          "line": 47
         },
         {
           "name": "persistActiveMap",
           "kind": "function",
-          "line": 49
+          "line": 48
         },
         {
           "name": "mapViewportSnapshot",
           "kind": "function",
-          "line": 50
+          "line": 49
         },
         {
           "name": "persistMapViewportNow",
           "kind": "function",
-          "line": 51
+          "line": 50
         },
         {
           "name": "queueMapViewportPersist",
           "kind": "function",
-          "line": 52
+          "line": 51
         },
         {
           "name": "restoreMapViewport",
           "kind": "function",
-          "line": 53
+          "line": 52
         },
         {
           "name": "persistMapTree",
           "kind": "function",
-          "line": 54
+          "line": 53
         },
         {
           "name": "persistMapRail",
           "kind": "function",
-          "line": 55
+          "line": 54
         },
         {
           "name": "toggleMapRail",
           "kind": "function",
-          "line": 56
+          "line": 55
         },
         {
           "name": "mapTreeDetail",
           "kind": "function",
-          "line": 57
+          "line": 56
         },
         {
           "name": "ensureMapTreeDetail",
           "kind": "function",
-          "line": 59
+          "line": 58
         },
         {
           "name": "queueMapTreeDetail",
           "kind": "function",
-          "line": 60
+          "line": 59
         },
         {
           "name": "renderMapSwitcher",
           "kind": "function",
-          "line": 63
+          "line": 62
         },
         {
           "name": "renderMapLineList",
           "kind": "function",
-          "line": 64
+          "line": 63
         },
         {
           "name": "mapRailMenu",
           "kind": "function",
-          "line": 65
+          "line": 64
         },
         {
           "name": "reorderMaps",
           "kind": "function",
-          "line": 66
+          "line": 65
         },
         {
           "name": "renderMapTree",
           "kind": "function",
-          "line": 67
+          "line": 66
         },
         {
           "name": "selectMap",
           "kind": "function",
-          "line": 97
+          "line": 96
         },
         {
           "name": "reloadCurrentMap",
           "kind": "function",
-          "line": 111
+          "line": 110
         },
         {
           "name": "renderMapsWorkspace",
           "kind": "function",
-          "line": 122
+          "line": 121
         },
         {
           "name": "featureEnabled",
           "kind": "function",
-          "line": 129
+          "line": 128
         },
         {
           "name": "applyFeatureFlags",
           "kind": "function",
-          "line": 130
+          "line": 129
         },
         {
           "name": "syncMapCycleButton",
           "kind": "function",
-          "line": 135
+          "line": 134
         },
         {
           "name": "renderMapControls",
           "kind": "function",
-          "line": 137
+          "line": 136
         },
         {
           "name": "mapCollectionMenuItems",
           "kind": "function",
-          "line": 147
+          "line": 146
         },
         {
           "name": "openMapCollectionMenu",
           "kind": "function",
-          "line": 149
+          "line": 148
         },
         {
           "name": "mapRulerMenuChildren",
           "kind": "function",
-          "line": 150
+          "line": 149
         },
         {
           "name": "mapMapMenu",
           "kind": "function",
-          "line": 151
+          "line": 150
         },
         {
           "name": "runOnMap",
           "kind": "function",
-          "line": 161
+          "line": 160
         },
         {
           "name": "mapLineMenu",
           "kind": "function",
-          "line": 162
+          "line": 161
         },
         {
           "name": "focusMapLine",
           "kind": "function",
-          "line": 172
+          "line": 171
         },
         {
           "name": "clearMapLineFocus",
           "kind": "function",
-          "line": 173
+          "line": 172
         },
         {
           "name": "toggleMapLineFocus",
           "kind": "function",
-          "line": 174
+          "line": 173
         },
         {
           "name": "toggleMapLineVisibility",
           "kind": "function",
-          "line": 175
+          "line": 174
         },
         {
           "name": "syncMapLine",
           "kind": "function",
-          "line": 176
+          "line": 175
         },
         {
           "name": "setMapLineLock",
           "kind": "function",
-          "line": 177
+          "line": 176
         },
         {
           "name": "mapResolveStationAxes",
           "kind": "function",
-          "line": 178
+          "line": 177
         },
         {
           "name": "mapLineRenderPlan",
           "kind": "function",
-          "line": 196
+          "line": 195
         },
         {
           "name": "items",
           "kind": "function",
-          "line": 197
+          "line": 196
         },
         {
           "name": "mapAxisDistance",
           "kind": "function",
-          "line": 221
+          "line": 220
         },
         {
           "name": "mapAxisProgress",
           "kind": "function",
-          "line": 222
+          "line": 221
         },
         {
           "name": "mapLineIsRuled",
           "kind": "function",
-          "line": 223
+          "line": 222
         },
         {
           "name": "mapLogicalLayout",
           "kind": "function",
-          "line": 224
+          "line": 223
         },
         {
           "name": "mapCoordinate",
           "kind": "function",
-          "line": 240
+          "line": 239
         },
         {
           "name": "mapAxisCoordinate",
           "kind": "function",
-          "line": 241
+          "line": 240
         },
         {
           "name": "mapLocalPoint",
           "kind": "function",
-          "line": 242
+          "line": 241
         },
         {
           "name": "mapProgressAtClient",
           "kind": "function",
-          "line": 243
+          "line": 242
         },
         {
           "name": "mapLineGeometry",
           "kind": "function",
-          "line": 244
+          "line": 243
         },
         {
           "name": "renderMapRuler",
           "kind": "function",
-          "line": 245
+          "line": 244
         },
         {
           "name": "renderMapVisual",
           "kind": "function",
-          "line": 255
+          "line": 254
         },
         {
           "name": "renderMapSvg",
           "kind": "function",
-          "line": 262
+          "line": 261
         },
         {
           "name": "mapItemAnchor",
@@ -24319,269 +24395,249 @@
           "line": 428
         },
         {
-          "name": "mapLineConnectSegments",
+          "name": "clearMapConnectTarget",
           "kind": "function",
           "line": 433
         },
         {
-          "name": "renderMapLineConnectHandles",
-          "kind": "function",
-          "line": 440
-        },
-        {
-          "name": "wireMapLineConnectionDrag",
-          "kind": "function",
-          "line": 447
-        },
-        {
-          "name": "createMapLinePointConnection",
-          "kind": "function",
-          "line": 448
-        },
-        {
-          "name": "clearMapConnectTarget",
-          "kind": "function",
-          "line": 449
-        },
-        {
           "name": "mapConnectionDropProblemAt",
           "kind": "function",
-          "line": 451
+          "line": 434
         },
         {
           "name": "mapConnectionTargetAt",
           "kind": "function",
-          "line": 455
+          "line": 438
         },
         {
           "name": "nearest",
           "kind": "function",
-          "line": 456
+          "line": 439
         },
         {
           "name": "beginMapLineConnection",
           "kind": "function",
-          "line": 460
+          "line": 443
         },
         {
           "name": "beginMapItemConnection",
           "kind": "function",
-          "line": 461
+          "line": 444
         },
         {
           "name": "cancelMapLineConnection",
           "kind": "function",
-          "line": 462
+          "line": 445
         },
         {
           "name": "completePendingMapConnection",
           "kind": "function",
-          "line": 463
+          "line": 446
         },
         {
           "name": "wireMapEndpointDrag",
           "kind": "function",
-          "line": 464
+          "line": 447
         },
         {
           "name": "createGeometryJunction",
           "kind": "function",
-          "line": 465
+          "line": 448
         },
         {
           "name": "copySelectedMapLine",
           "kind": "function",
-          "line": 471
+          "line": 454
         },
         {
           "name": "pasteMapLine",
           "kind": "function",
-          "line": 473
+          "line": 456
         },
         {
           "name": "wireMapBackgroundInteractions",
           "kind": "function",
-          "line": 474
+          "line": 457
         },
         {
           "name": "mapBackgroundMenu",
           "kind": "function",
-          "line": 480
+          "line": 463
         },
         {
           "name": "openMapInspector",
           "kind": "function",
-          "line": 481
+          "line": 464
         },
         {
           "name": "closeMapInspector",
           "kind": "function",
-          "line": 483
+          "line": 466
         },
         {
           "name": "openMapLineDetails",
           "kind": "function",
-          "line": 485
+          "line": 468
         },
         {
           "name": "queueMapItemInspectorSave",
           "kind": "function",
-          "line": 495
+          "line": 478
         },
         {
           "name": "flushMapItemInspectorSave",
           "kind": "function",
-          "line": 500
+          "line": 483
         },
         {
           "name": "mapItemStructuralReferences",
           "kind": "function",
-          "line": 501
+          "line": 484
         },
         {
           "name": "openMapItemInspector",
           "kind": "function",
-          "line": 511
+          "line": 494
         },
         {
           "name": "mapJunctionEndpointLabel",
           "kind": "function",
-          "line": 523
+          "line": 506
         },
         {
           "name": "newMapJunctionDialog",
           "kind": "function",
-          "line": 525
+          "line": 508
         },
         {
           "name": "deleteMapJunction",
           "kind": "function",
-          "line": 526
+          "line": 509
         },
         {
           "name": "newMapDialog",
           "kind": "function",
-          "line": 527
+          "line": 510
         },
         {
           "name": "newMapLineDialog",
           "kind": "function",
-          "line": 539
+          "line": 522
         },
         {
           "name": "deleteMapLine",
           "kind": "function",
-          "line": 540
+          "line": 523
         },
         {
           "name": "deleteMapItem",
           "kind": "function",
-          "line": 541
+          "line": 524
         },
         {
           "name": "nextMapItemPosition",
           "kind": "function",
-          "line": 542
+          "line": 525
         },
         {
           "name": "nextMapItemDefaultName",
           "kind": "function",
-          "line": 543
+          "line": 526
         },
         {
           "name": "renderPendingMapItemLinks",
           "kind": "function",
-          "line": 544
+          "line": 527
         },
         {
           "name": "openPendingMapItemLinker",
           "kind": "function",
-          "line": 545
+          "line": 528
         },
         {
           "name": "addMapItemDirect",
           "kind": "function",
-          "line": 546
+          "line": 529
         },
         {
           "name": "renderLinks",
           "kind": "function",
-          "line": 551
+          "line": 534
         },
         {
           "name": "branchNewLineHere",
           "kind": "function",
-          "line": 556
+          "line": 539
         },
         {
           "name": "configureCurrentMap",
           "kind": "function",
-          "line": 557
+          "line": 540
         },
         {
           "name": "commit",
           "kind": "function",
-          "line": 564
+          "line": 547
         },
         {
           "name": "syncMode",
           "kind": "function",
-          "line": 567
+          "line": 550
         },
         {
           "name": "commitCustom",
           "kind": "function",
-          "line": 570
+          "line": 553
         },
         {
           "name": "autoArrangeCurrentMap",
           "kind": "function",
-          "line": 573
+          "line": 556
         },
         {
           "name": "duplicateCurrentMap",
           "kind": "function",
-          "line": 575
+          "line": 558
         },
         {
           "name": "deleteCurrentMap",
           "kind": "function",
-          "line": 576
+          "line": 559
         },
         {
           "name": "setMapSetting",
           "kind": "function",
-          "line": 577
+          "line": 560
         },
         {
           "name": "positionMapViewPopover",
           "kind": "function",
-          "line": 578
+          "line": 561
         },
         {
           "name": "closeMapViewPopover",
           "kind": "function",
-          "line": 579
+          "line": 562
         },
         {
           "name": "toggleMapViewPopover",
           "kind": "function",
-          "line": 580
+          "line": 563
         },
         {
           "name": "setMapZoom",
           "kind": "function",
-          "line": 581
+          "line": 564
         },
         {
           "name": "mapFitsViewportAtZoom",
           "kind": "function",
-          "line": 583
+          "line": 566
         },
         {
           "name": "fitMap",
           "kind": "function",
-          "line": 584
+          "line": 567
         }
       ]
     },
