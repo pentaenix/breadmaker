@@ -3624,6 +3624,7 @@
     "auth.login.or_social": "Ou entre com",
     "auth.login.no_account": "Não tem uma conta?",
     "auth.login.signing_in": "Entrando…",
+    "auth.login.cancel_sign_in": "Cancelar login",
     "auth.login.popup_canceled": "Login cancelado. Você pode tentar novamente.",
     "auth.signup.action": "Cadastre-se",
     "auth.signup.title": "Crie sua conta",

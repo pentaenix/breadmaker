@@ -3624,6 +3624,7 @@
     "auth.login.or_social": "Ou se connecter avec",
     "auth.login.no_account": "Vous n’avez pas de compte ?",
     "auth.login.signing_in": "Connexion en cours…",
+    "auth.login.cancel_sign_in": "Annuler la connexion",
     "auth.login.popup_canceled": "Connexion annulée. Vous pouvez réessayer.",
     "auth.signup.action": "S’inscrire",
     "auth.signup.title": "Créez votre compte",

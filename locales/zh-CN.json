@@ -3624,6 +3624,7 @@
     "auth.login.or_social": "或使用以下方式登录",
     "auth.login.no_account": "还没有账户？",
     "auth.login.signing_in": "正在登录…",
+    "auth.login.cancel_sign_in": "取消登录",
     "auth.login.popup_canceled": "登录已取消。您可以重试。",
     "auth.signup.action": "注册",
     "auth.signup.title": "创建账户",

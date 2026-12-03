@@ -95,6 +95,7 @@ if _IDENTITY_PLATFORM:
             '<section class="identity-card" aria-labelledby="identityHeading">'
             '<h1 id="identityHeading" data-auth-key="auth.login.title">Login</h1>'
             '<div id="identityMessage" class="identity-message" role="status" aria-live="polite" hidden></div>'
+            '<button id="identityCancelPopup" type="button" class="identity-link" data-auth-key="auth.login.cancel_sign_in" hidden>Cancel sign-in</button>'
             '<form id="identityEmailForm" autocomplete="on">'
             '<label><span data-auth-key="auth.login.email_placeholder">Enter Email</span><input id="identityEmail" type="email" autocomplete="email" required></label>'
             '<label><span data-auth-key="auth.login.password_placeholder">Password</span><span class="identity-password">'

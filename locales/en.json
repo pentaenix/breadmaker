@@ -3624,6 +3624,7 @@
     "auth.login.or_social": "Or sign in with",
     "auth.login.no_account": "Don’t have an account?",
     "auth.login.signing_in": "Signing you in…",
+    "auth.login.cancel_sign_in": "Cancel sign-in",
     "auth.login.popup_canceled": "Sign-in canceled. You can try again.",
     "auth.signup.action": "Sign up",
     "auth.signup.title": "Create your account",

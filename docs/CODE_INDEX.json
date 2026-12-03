@@ -9528,7 +9528,7 @@
     },
     {
       "file": "src/hosted/http_auth.py",
-      "lines": 213,
+      "lines": 214,
       "symbols": []
     },
     {
@@ -17705,7 +17705,7 @@
     },
     {
       "file": "static/js/features/account/identity-platform.js",
-      "lines": 189,
+      "lines": 212,
       "symbols": [
         {
           "name": "creationReady",
@@ -17720,97 +17720,97 @@
         {
           "name": "requireNotice",
           "kind": "function",
-          "line": 19
+          "line": 20
         },
         {
           "name": "suspendNotice",
           "kind": "function",
-          "line": 23
+          "line": 24
         },
         {
           "name": "loadNotice",
           "kind": "function",
-          "line": 24
+          "line": 25
         },
         {
           "name": "authText",
           "kind": "function",
-          "line": 33
+          "line": 34
         },
         {
           "name": "label",
           "kind": "function",
-          "line": 34
+          "line": 35
         },
         {
           "name": "refreshLabels",
           "kind": "function",
-          "line": 35
+          "line": 36
         },
         {
           "name": "setMode",
           "kind": "function",
-          "line": 44
+          "line": 45
         },
         {
           "name": "chooseLanguage",
           "kind": "function",
-          "line": 55
+          "line": 56
         },
         {
           "name": "setupPresentation",
           "kind": "function",
-          "line": 61
+          "line": 62
         },
         {
           "name": "showMessage",
           "kind": "function",
-          "line": 82
+          "line": 83
         },
         {
           "name": "hideMessage",
           "kind": "function",
-          "line": 83
+          "line": 84
         },
         {
           "name": "safeReturn",
           "kind": "function",
-          "line": 84
+          "line": 85
         },
         {
           "name": "busy",
           "kind": "function",
-          "line": 95
+          "line": 96
         },
         {
           "name": "askTotp",
           "kind": "function",
-          "line": 96
+          "line": 97
         },
         {
           "name": "requireVerifiedEmail",
           "kind": "function",
-          "line": 103
+          "line": 104
         },
         {
           "name": "requirePasswordTotp",
           "kind": "function",
-          "line": 113
+          "line": 114
         },
         {
           "name": "finish",
           "kind": "function",
-          "line": 123
+          "line": 124
         },
         {
           "name": "withBusy",
           "kind": "function",
-          "line": 132
+          "line": 133
         },
         {
           "name": "renderSocial",
           "kind": "function",
-          "line": 152
+          "line": 154
         }
       ]
     },
@@ -29302,63 +29302,63 @@
       "method": "GET",
       "function": "identity_platform_client_config",
       "file": "src/hosted/http_auth.py",
-      "line": 120,
+      "line": 121,
       "path": "/api/auth/client-config"
     },
     {
       "method": "GET",
       "function": "identity_platform_csrf",
       "file": "src/hosted/http_auth.py",
-      "line": 124,
+      "line": 125,
       "path": "/api/auth/csrf"
     },
     {
       "method": "POST",
       "function": "identity_platform_exchange",
       "file": "src/hosted/http_auth.py",
-      "line": 134,
+      "line": 135,
       "path": "/api/auth/session/exchange"
     },
     {
       "method": "GET",
       "function": "identity_platform_security_snapshot",
       "file": "src/hosted/http_auth.py",
-      "line": 159,
+      "line": 160,
       "path": "/api/auth/security"
     },
     {
       "method": "POST",
       "function": "identity_platform_security_proof",
       "file": "src/hosted/http_auth.py",
-      "line": 170,
+      "line": 171,
       "path": "/api/auth/security/proof"
     },
     {
       "method": "POST",
       "function": "identity_platform_security_sync",
       "file": "src/hosted/http_auth.py",
-      "line": 179,
+      "line": 180,
       "path": "/api/auth/security/sync"
     },
     {
       "method": "POST",
       "function": "identity_platform_logout_everywhere",
       "file": "src/hosted/http_auth.py",
-      "line": 196,
+      "line": 197,
       "path": "/api/auth/logout-everywhere"
     },
     {
       "method": "POST",
       "function": "identity_platform_logout_everywhere",
       "file": "src/hosted/http_auth.py",
-      "line": 196,
+      "line": 197,
       "path": "/api/auth/security/sign-out-everywhere"
     },
     {
       "method": "POST",
       "function": "identity_platform_selective_session_revoke",
       "file": "src/hosted/http_auth.py",
-      "line": 209,
+      "line": 210,
       "path": "/api/auth/security/session/revoke"
     },
     {

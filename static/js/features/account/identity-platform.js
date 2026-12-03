@@ -1,17 +1,18 @@
 import {
   identityClient,identityConfig,signInProvider,signInEmail,createEmailAccount,sendVerification,reloadUser,
   sendPasswordReset,enrolledTotp,beginTotpEnrollment,exchangeServerSession,signOutClient
-} from './identity-platform-client.js?v=10.5.102&privacy=9';
+} from './identity-platform-client.js?v=10.5.103&privacy=9';
 
 
 const $=selector=>document.querySelector(selector);
 const message=$('#identityMessage'),totp=$('#identityTotp'),social=$('#identitySocial');
-const loginCard=$('.identity-card');
+const loginCard=$('.identity-card'),cancelPopup=$('#identityCancelPopup');
 let signup=false,localeSequence=0,busyActive=false;
-let sdkReady=false;
+let sdkReady=false,popupRestarting=false;
 function creationReady(){return sdkReady}
 function updateAvailability(){
   document.querySelectorAll('button,input').forEach(el=>{
+    if(el===cancelPopup)return;
     const creating=el.hasAttribute('data-provider')||(el.id==='identityEmailSignIn'&&signup);
     el.disabled=busyActive||el.dataset.providerUnavailable==='true'||(creating&&!creationReady());
   });
@@ -137,6 +138,7 @@ async function withBusy(fn){
   try{
     navigating=(await fn())===true;
   }catch(error){
+    if(popupRestarting)return;
     loginCard.classList.remove('finishing-sign-in');
     if(error?.code==='auth/popup-closed-by-user'){
       showMessage(authText('auth.login.popup_canceled','Sign-in canceled. You can try again.'));
@@ -146,7 +148,7 @@ async function withBusy(fn){
     }
     try{await signOutClient()}catch{}
   }finally{
-    if(!navigating)busy(false);
+    if(!navigating&&!popupRestarting)busy(false);
   }
 }
 async function renderSocial(){
@@ -161,13 +163,33 @@ async function renderSocial(){
       withBusy(async()=>{
         loginCard.classList.add('finishing-sign-in');
         showMessage(authText('auth.login.signing_in','Signing you in…'));
-        const result=await signInProvider(button.dataset.provider,askTotp);
-        return finish(result.user);
+        cancelPopup.hidden=false;
+        let result;
+        try{
+          result=await signInProvider(button.dataset.provider,options=>{
+            cancelPopup.hidden=true;
+            if(popupRestarting)throw new Error('Popup canceled.');
+            return askTotp(options);
+          });
+        }finally{
+          cancelPopup.hidden=true;
+        }
+        if(!popupRestarting)return finish(result.user);
       });
     };
   });
   updateAvailability();
 }
+cancelPopup.onclick=()=>{
+  if(cancelPopup.hidden||popupRestarting)return;
+  popupRestarting=true;
+  cancelPopup.hidden=true;
+  loginCard.classList.remove('finishing-sign-in');
+  showMessage(authText('auth.login.popup_canceled','Sign-in canceled. You can try again.'));
+  // Firebase's popup promise has no public abort. A fresh page discards the
+  // in-memory attempt and keeps a late result from opening a server session.
+  location.reload();
+};
 $('#identityEmailForm').addEventListener('submit',event=>{event.preventDefault();if(busyActive||(signup&&!requireNotice()))return;withBusy(async()=>{
   let result;
   if(signup){try{result=await createEmailAccount($('#identityEmail').value,$('#identityPassword').value)}catch{throw new Error('Could not create an account with those credentials.')}}
@@ -180,6 +202,7 @@ window.addEventListener('pageshow',event=>{
   if(!event.persisted)return;
   if(loginCard.classList.contains('finishing-sign-in')){
     loginCard.classList.remove('finishing-sign-in');
+    cancelPopup.hidden=true;
     hideMessage();
     busy(false);
   }

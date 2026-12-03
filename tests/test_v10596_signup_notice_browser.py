@@ -135,12 +135,46 @@ def test_popup_cancel_and_repeated_clicks_preserve_footer_and_single_request(tmp
         page.evaluate('window.finishPopup()')
         page.wait_for_function('typeof window.finishProof==="function"')
         expect(status).to_have_text('Signing you in…')
+        expect(page.locator('#identityCancelPopup')).to_be_hidden()
         expect(form).to_be_hidden()
         google.dispatch_event('click')
         assert page.evaluate('window.authCalls.filter(x=>x==="google").length')==2
         assert not exchanges
 
         page.evaluate('window.finishProof()')
+        page.wait_for_function('location.pathname==="/accepted"')
+        assert len(exchanges)==1 and not errors
+
+
+def test_cancel_sign_in_restarts_before_firebase_reports_popup_closure(tmp_path):
+    sdk = SDK.replace(
+        "window.authCalls.push('google');return {user}",
+        """window.authCalls.push('google');
+        if(!sessionStorage.getItem('pending-synthetic-popup')){
+          sessionStorage.setItem('pending-synthetic-popup','true');
+          await new Promise(()=>{});
+        }
+        return {user}"""
+    )
+    with auth_browser(tmp_path, sdk=sdk) as (page, exchanges, errors):
+        google = page.locator('[data-provider=google]')
+        cancel = page.get_by_role('button', name='Cancel sign-in', exact=True)
+        google.click()
+        page.wait_for_function('sessionStorage.getItem("pending-synthetic-popup")==="true"')
+        expect(cancel).to_be_enabled()
+        expect(google).to_be_hidden()
+
+        # The first Firebase promise stays pending. Reopening the same login
+        # document lets the next attempt start with a fresh in-memory SDK.
+        login_url = page.url
+        with page.expect_navigation(wait_until='domcontentloaded'):
+            cancel.click()
+        assert page.url == login_url
+        assert not exchanges
+        expect(cancel).to_be_hidden()
+        expect(google).to_be_enabled()
+
+        google.click()
         page.wait_for_function('location.pathname==="/accepted"')
         assert len(exchanges)==1 and not errors
 
