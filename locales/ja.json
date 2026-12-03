@@ -3623,6 +3623,8 @@
     "auth.login.submit": "ログイン",
     "auth.login.or_social": "または次でログイン",
     "auth.login.no_account": "アカウントをお持ちでないですか？",
+    "auth.login.signing_in": "ログイン中…",
+    "auth.login.popup_canceled": "ログインをキャンセルしました。もう一度お試しください。",
     "auth.signup.action": "登録",
     "auth.signup.title": "アカウントを作成",
     "auth.signup.submit": "アカウントを作成",

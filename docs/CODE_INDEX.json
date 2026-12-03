@@ -17705,112 +17705,112 @@
     },
     {
       "file": "static/js/features/account/identity-platform.js",
-      "lines": 149,
+      "lines": 189,
       "symbols": [
         {
           "name": "creationReady",
           "kind": "function",
-          "line": 11
+          "line": 12
         },
         {
           "name": "updateAvailability",
           "kind": "function",
-          "line": 12
+          "line": 13
         },
         {
           "name": "requireNotice",
           "kind": "function",
-          "line": 18
+          "line": 19
         },
         {
           "name": "suspendNotice",
           "kind": "function",
-          "line": 22
+          "line": 23
         },
         {
           "name": "loadNotice",
           "kind": "function",
-          "line": 23
+          "line": 24
         },
         {
           "name": "authText",
           "kind": "function",
-          "line": 32
+          "line": 33
         },
         {
           "name": "label",
           "kind": "function",
-          "line": 33
+          "line": 34
         },
         {
           "name": "refreshLabels",
           "kind": "function",
-          "line": 34
+          "line": 35
         },
         {
           "name": "setMode",
           "kind": "function",
-          "line": 43
+          "line": 44
         },
         {
           "name": "chooseLanguage",
           "kind": "function",
-          "line": 54
+          "line": 55
         },
         {
           "name": "setupPresentation",
           "kind": "function",
-          "line": 60
+          "line": 61
         },
         {
           "name": "showMessage",
           "kind": "function",
-          "line": 81
+          "line": 82
         },
         {
           "name": "hideMessage",
           "kind": "function",
-          "line": 82
+          "line": 83
         },
         {
           "name": "safeReturn",
           "kind": "function",
-          "line": 83
+          "line": 84
         },
         {
           "name": "busy",
           "kind": "function",
-          "line": 94
+          "line": 95
         },
         {
           "name": "askTotp",
           "kind": "function",
-          "line": 95
+          "line": 96
         },
         {
           "name": "requireVerifiedEmail",
           "kind": "function",
-          "line": 102
+          "line": 103
         },
         {
           "name": "requirePasswordTotp",
           "kind": "function",
-          "line": 112
+          "line": 113
         },
         {
           "name": "finish",
           "kind": "function",
-          "line": 122
+          "line": 123
         },
         {
           "name": "withBusy",
           "kind": "function",
-          "line": 129
+          "line": 132
         },
         {
           "name": "renderSocial",
           "kind": "function",
-          "line": 130
+          "line": 152
         }
       ]
     },

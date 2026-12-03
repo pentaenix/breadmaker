@@ -3623,6 +3623,8 @@
     "auth.login.submit": "Accedi",
     "auth.login.or_social": "Oppure accedi con",
     "auth.login.no_account": "Non hai un account?",
+    "auth.login.signing_in": "Accesso in corso…",
+    "auth.login.popup_canceled": "Accesso annullato. Puoi riprovare.",
     "auth.signup.action": "Registrati",
     "auth.signup.title": "Crea il tuo account",
     "auth.signup.submit": "Crea account",

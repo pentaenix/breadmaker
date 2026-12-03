@@ -43,6 +43,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{o
 .identity-footer{margin-top:18px;text-align:center;font-size:10.5px;line-height:1.4}.identity-footer a{color:var(--text);text-underline-offset:2px}
 .identity-message{padding:11px 13px;border:1px solid var(--line);border-radius:5px;background:var(--surface2);margin:0 0 16px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .identity-message.error{border-color:#a12622;color:var(--text)}
+.identity-card.finishing-sign-in>:not(.identity-message,.identity-totp),
+.identity-card.finishing-sign-in:has(.identity-totp:not([hidden])) .identity-message{display:none}
+.identity-card.finishing-sign-in .identity-message{display:flex;align-items:center;justify-content:center;gap:10px;min-height:72px;margin:0;padding:0;border:0;background:transparent;text-align:center;font-weight:600}
+.identity-card.finishing-sign-in .identity-message::before{content:"";width:16px;height:16px;flex:none;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%}
+@keyframes identity-sign-in-spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:no-preference){.identity-card.finishing-sign-in .identity-message::before{animation:identity-sign-in-spin .8s linear infinite}}
 .identity-totp{margin-top:20px;padding-top:20px;border-top:1px solid var(--line);font-size:13px;line-height:1.5}.identity-totp h2{font-size:18px;margin:0 0 10px}.identity-totp label{gap:8px}
 .identity-secret{display:block;overflow-wrap:anywhere;padding:10px;background:var(--surface2);border-radius:5px;font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace;user-select:all}
 .identity-code-row{display:flex;gap:8px;margin-top:14px}.identity-code-row input{font-size:20px;letter-spacing:.15em;text-align:center}

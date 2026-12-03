@@ -100,18 +100,47 @@ def test_untrusted_notice_content_is_not_requested_or_rendered_and_google_works(
 
 
 def test_popup_cancel_and_repeated_clicks_preserve_footer_and_single_request(tmp_path):
-    sdk=SDK.replace("window.authCalls.push('google');return {user}","window.authCalls.push('google');if(window.authCalls.filter(x=>x==='google').length===1)throw new Error('Popup cancelled');await new Promise(resolve=>window.finishPopup=resolve);return {user}")
+    sdk = SDK.replace(
+        "window.authCalls.push('google');return {user}",
+        """window.authCalls.push('google');
+        if(window.authCalls.filter(x=>x==='google').length===1){
+          throw Object.assign(new Error('Firebase: Error (auth/popup-closed-by-user).'),
+                              {code:'auth/popup-closed-by-user'});
+        }
+        await new Promise(resolve=>window.finishPopup=resolve);
+        return {user}"""
+    ).replace(
+        "window.authCalls.push('token');return 'synthetic-token'",
+        "window.authCalls.push('token');await new Promise(resolve=>window.finishProof=resolve);return 'synthetic-token'"
+    )
     with auth_browser(tmp_path,sdk=sdk) as (page, exchanges, errors):
-        google=page.locator('[data-provider=google]')
-        expect(google).to_be_enabled();google.click()
-        expect(page.locator('#identityMessage')).to_have_text('Popup cancelled')
+        google = page.locator('[data-provider=google]')
+        form = page.locator('#identityEmailForm')
+        status = page.locator('#identityMessage')
         expect(google).to_be_enabled()
-        assert_footer_only(page)
         google.click()
+        expect(status).to_have_text('Sign-in canceled. You can try again.')
+        expect(form).to_be_visible()
+        expect(google).to_be_enabled()
+        assert not exchanges
+        assert_footer_only(page)
+
+        google.click()
+        expect(status).to_have_text('Signing you in…')
+        expect(form).to_be_hidden()
+        expect(google).to_be_hidden()
         expect(google).to_be_disabled()
-        google.evaluate('(button)=>{button.click();button.click()}')
-        assert page.evaluate('window.authCalls.filter(x=>x==="google").length')==2
+        google.dispatch_event('click')
+        page.wait_for_function('typeof window.finishPopup==="function"')
         page.evaluate('window.finishPopup()')
+        page.wait_for_function('typeof window.finishProof==="function"')
+        expect(status).to_have_text('Signing you in…')
+        expect(form).to_be_hidden()
+        google.dispatch_event('click')
+        assert page.evaluate('window.authCalls.filter(x=>x==="google").length')==2
+        assert not exchanges
+
+        page.evaluate('window.finishProof()')
         page.wait_for_function('location.pathname==="/accepted"')
         assert len(exchanges)==1 and not errors
 

@@ -3623,6 +3623,8 @@
     "auth.login.submit": "Iniciar sesión",
     "auth.login.or_social": "O inicia sesión con",
     "auth.login.no_account": "¿No tienes una cuenta?",
+    "auth.login.signing_in": "Iniciando sesión…",
+    "auth.login.popup_canceled": "Se canceló el inicio de sesión. Puedes intentarlo de nuevo.",
     "auth.signup.action": "Regístrate",
     "auth.signup.title": "Crea tu cuenta",
     "auth.signup.submit": "Crear cuenta",

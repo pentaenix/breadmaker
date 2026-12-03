@@ -1,11 +1,12 @@
 import {
   identityClient,identityConfig,signInProvider,signInEmail,createEmailAccount,sendVerification,reloadUser,
   sendPasswordReset,enrolledTotp,beginTotpEnrollment,exchangeServerSession,signOutClient
-} from './identity-platform-client.js?v=10.5.101&privacy=9';
+} from './identity-platform-client.js?v=10.5.102&privacy=9';
 
 
 const $=selector=>document.querySelector(selector);
 const message=$('#identityMessage'),totp=$('#identityTotp'),social=$('#identitySocial');
+const loginCard=$('.identity-card');
 let signup=false,localeSequence=0,busyActive=false;
 let sdkReady=false;
 function creationReady(){return sdkReady}
@@ -124,16 +125,47 @@ async function finish(user,{passwordAccount=false}={}){
   // Social admission is verified server-side. Never send a second email merely
   // because Firebase omitted a Google user's primary email.
   await exchangeServerSession(user);
-  await signOutClient();location.assign(safeReturn());
+  await signOutClient();
+  location.assign(safeReturn());
+  return true;
 }
-async function withBusy(fn){hideMessage();busy(true);try{await fn()}catch(error){try{await signOutClient()}catch{};const text=error?.message||'Sign-in failed.';showMessage(text.includes('PRIVATE_ALPHA_')?'This account is not approved for Breadmaker access.':text,'error')}finally{busy(false)}}
+async function withBusy(fn){
+  if(busyActive)return;
+  hideMessage();
+  busy(true);
+  let navigating=false;
+  try{
+    navigating=(await fn())===true;
+  }catch(error){
+    loginCard.classList.remove('finishing-sign-in');
+    if(error?.code==='auth/popup-closed-by-user'){
+      showMessage(authText('auth.login.popup_canceled','Sign-in canceled. You can try again.'));
+    }else{
+      const text=String(error?.message||'Sign-in failed.');
+      showMessage(text.includes('PRIVATE_ALPHA_')?'This account is not approved for Breadmaker access.':text,'error');
+    }
+    try{await signOutClient()}catch{}
+  }finally{
+    if(!navigating)busy(false);
+  }
+}
 async function renderSocial(){
   const config=await identityConfig();const buttons=[];
   // Official artwork served locally: https://developers.google.com/identity/branding-guidelines
   if(config.providers.google)buttons.push('<button type="button" data-provider="google" class="provider" disabled><img class="identity-provider-icon" src="/static/google_signin_logo.png" width="20" height="20" alt="" aria-hidden="true"><span>Continue with Google</span></button>');
   buttons.push(`<button type="button" data-provider="apple" class="provider"${config.providers.apple?'':' disabled aria-disabled="true" data-provider-unavailable="true"'}><span class="identity-provider-icon identity-apple-icon" aria-hidden="true"></span><span>Continue with Apple</span></button>`);
   social.innerHTML=buttons.join('');
-  social.querySelectorAll('[data-provider]:not([data-provider-unavailable=true])').forEach(button=>button.onclick=()=>{if(button.dataset.providerUnavailable==='true'||busyActive||!requireNotice())return;withBusy(async()=>{const result=await signInProvider(button.dataset.provider,askTotp);await finish(result.user)})});
+  social.querySelectorAll('[data-provider]:not([data-provider-unavailable=true])').forEach(button=>{
+    button.onclick=()=>{
+      if(busyActive||!requireNotice())return;
+      withBusy(async()=>{
+        loginCard.classList.add('finishing-sign-in');
+        showMessage(authText('auth.login.signing_in','Signing you in…'));
+        const result=await signInProvider(button.dataset.provider,askTotp);
+        return finish(result.user);
+      });
+    };
+  });
   updateAvailability();
 }
 $('#identityEmailForm').addEventListener('submit',event=>{event.preventDefault();if(busyActive||(signup&&!requireNotice()))return;withBusy(async()=>{
@@ -144,6 +176,14 @@ $('#identityEmailForm').addEventListener('submit',event=>{event.preventDefault()
 })});
 $('#identityForgotPassword').onclick=()=>withBusy(async()=>{const email=$('#identityEmail').value;if(!email)throw new Error('Enter your email first.');await sendPasswordReset(email);showMessage('If this address has a password account, Identity Platform has sent the reset email.')});
 window.addEventListener('pagehide',suspendNotice);
-window.addEventListener('pageshow',event=>{if(event.persisted)loadNotice()});
+window.addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  if(loginCard.classList.contains('finishing-sign-in')){
+    loginCard.classList.remove('finishing-sign-in');
+    hideMessage();
+    busy(false);
+  }
+  loadNotice();
+});
 setupPresentation();
 renderSocial().catch(error=>showMessage(error.message,'error'));
