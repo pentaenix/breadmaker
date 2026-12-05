@@ -146,6 +146,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .workspace-empty b,.manuscript-panel-empty b,.cuts-empty b,.comments-empty b{font-size:13px;font-weight:650;color:var(--text)}
 .workspace-empty p,.manuscript-panel-empty span,.cuts-empty span,.comments-empty span{font-size:11.5px;line-height:1.45;color:var(--muted)}
 
+/* Keep the open profile menu above the Manuscript Find panel. */
+.topbar:has(.user-profile-popover:not(.hidden)){z-index:61}
+
 /* The richer Quick Open index can grow; keep it constrained and navigable. */
 #quickOpenResults{max-height:min(58vh,520px);overflow:auto;overscroll-behavior:contain}
 .quick-result{grid-template-columns:74px minmax(0,1fr)!important;align-items:start}
