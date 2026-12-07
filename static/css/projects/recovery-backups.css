@@ -31,13 +31,14 @@
 .modal-card:has(.recovery-backup-list) .modal-actions{flex:none}
 @media(max-width:560px){.backup-folder-card{align-items:stretch;flex-direction:column}.backup-folder-card .soft-button{width:100%}.recovery-backup-row{align-items:flex-start;flex-wrap:wrap}.recovery-backup-restore{margin-left:auto}}
 /* 7.4: compact multi-destination backup UI. */
-.backup-destination-list{display:grid;gap:7px;max-height:min(52vh,430px);overflow-y:auto;overflow-x:hidden;padding-right:3px;overscroll-behavior:contain;scrollbar-gutter:stable}
+.backup-destination-list{display:grid;gap:7px;min-height:0;max-height:min(52vh,430px);overflow-y:auto;overflow-x:hidden;padding-right:3px;overscroll-behavior:contain;scrollbar-gutter:stable}
 .backup-destination-row{min-width:0}
 .backup-destination-row>span:first-child{min-width:0}
 .backup-destination-row b,.backup-destination-row small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.backup-destination-row .backup-destination-sync{white-space:normal}
 .backup-destination-path{opacity:.82}
 .modal-card:has(.backup-destination-list){overflow:hidden;display:flex;flex-direction:column}
-.modal-card:has(.backup-destination-list) #modalBody{min-height:0;overflow:hidden;flex:1}
+.modal-card:has(.backup-destination-list) #modalBody{display:flex;flex-direction:column;min-height:0;overflow:hidden;flex:1}
 .modal-card:has(.backup-destination-list) .modal-actions{flex:none}
 
 /* 7.8.3 destructive reset progress. The close control is disabled while the server

@@ -36,6 +36,7 @@ function renderProjectMenu(){
     ${projectMenuButton('projectMenuExport','Export',{submenu:true})}
     <div class="context-sep"></div>
     ${projectMenuButton('projectMenuSettings','Project Settings…')}
+    ${active&&runtimeSupports('native_filesystem')?projectMenuButton('projectMenuBackups',i18nText('backup.destinations_title')):''}
     ${projectMenuButton('projectMenuTargets',i18nText('targets.menu'))}
     ${projectMenuButton('projectMenuLanguage',i18nText('settings.language.row_label'))}
   `;
@@ -45,6 +46,7 @@ function renderProjectMenu(){
   wireProjectSubmenuButton($('#projectMenuImport'),'import');
   wireProjectSubmenuButton($('#projectMenuExport'),'export');
   $('#projectMenuSettings').onclick=()=>{hideProjectMenu();openProjectSettings()};
+  $('#projectMenuBackups')?.addEventListener('click',()=>{hideProjectMenu();openBackups()});
   $('#projectMenuTargets').onclick=()=>{hideProjectMenu();openTargets()};
   $('#projectMenuLanguage').onclick=()=>{hideProjectMenu();openLanguageSettings()};
 }

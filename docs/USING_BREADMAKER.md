@@ -27,7 +27,9 @@ Undo helps with immediate editing changes. **History** and **checkpoints** let y
 
 ## 4. Back up the project
 
-Open **Project Settings** to find backup destinations and recovery controls. A removable drive or a separately stored verified project package gives you a copy outside your normal project directory. If a USB drive is disconnected, it cannot receive new backups; check the destination's status rather than assuming the last copy is current.
+Open **Project menu → Backup locations → Choose backup folder…** to set up a second copy of the current project. Breadmaker updates and verifies it in the background while the editor is running. **Backup locations** shows the working folder, each backup destination, and when each copy was last verified. Use **Update backups** to queue an update now and **Refresh status** to check the result.
+
+Choose a removable drive to protect against failure of the disk that holds your project. Breadmaker catches up on a disconnected drive once it returns. If you use a synced folder, Breadmaker verifies the folder copy and your sync service uploads it. **Project Settings** also contains the built-in Recovery Backups.
 
 A `.breadmaker` file is a portable project package. Check that a backup verifies and can be recovered before relying on it as the only surviving copy. In this pre-alpha, older storage formats may not import into newer versions.
 

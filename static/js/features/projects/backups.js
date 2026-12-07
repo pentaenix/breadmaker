@@ -102,24 +102,111 @@ function promptGoogleDriveConnection(destination=null){
 }
 
 
+async function addBackupDestination(kind, button, onDismiss){
+  const controls=[$('#backupChooseFolder'),$('#backupAddDestination')].filter(Boolean);
+  const projectId=currentProjectIdentity();
+  const stillCurrent=()=>button.isConnected&&!$('#modal').classList.contains('hidden')&&projectId===currentProjectIdentity();
+  const label=button.textContent;
+  controls.forEach(control=>{control.disabled=true});
+  try{
+    const destinationKind=kind||await chooseBackupDestinationKind();
+    if(!destinationKind||!stillCurrent())return;
+    button.textContent=i18nSource('Creating…');
+
+    let destination;
+    if(destinationKind==='google_drive'){
+      destination=await promptGoogleDriveConnection();
+    }else if(destinationKind==='webdav'){
+      const connection=await promptWebDAVConnection();
+      if(connection&&stillCurrent()){
+        ({destination}=await api('/api/backup-destinations/webdav',{method:'POST',body:JSON.stringify(connection)}));
+      }
+    }else{
+      const path=await chooseBackupDestinationFolder();
+      if(path&&stillCurrent()){
+        ({destination}=await api('/api/backup-destinations',{
+          method:'POST',body:JSON.stringify({path,destination_kind:destinationKind}),
+        }));
+      }
+    }
+    if(!destination||!stillCurrent())return;
+    toast(backupDestinationNotice(destination),destination.same_disk===false?3200:5600);
+    await openBackups(onDismiss,true);
+  }catch(error){
+    if(stillCurrent())toast(error?.message||i18nText('backup.destinations_failed'),4200);
+  }finally{
+    controls.forEach(control=>{control.disabled=false});
+    button.textContent=label;
+  }
+}
+
 function renderBackups(destinations,onDismiss=null,refreshOnly=false){
   destinations=Array.isArray(destinations)?destinations:[];
+  const local=runtimeSupports('native_filesystem');
+  const canPickFolder=local&&!destinations.some(destination=>!backupDestinationIsRemote(destination));
+  const canAddDestination=local||runtimeSupports('direct_remote_backups');
+  const workingPath=activeWorkspaceProject()?.path;
+  const workingCopy=workingPath?`<div class="backup-folder-copy"><small>${escapeHtml(i18nText('backup.destinations_working_copy'))}</small><b title="${escapeHtml(workingPath)}">${escapeHtml(workingPath)}</b></div>`:'';
+  const refreshStatus=destinations.length?`<button id="backupRefreshStatus" class="soft-button" type="button">${escapeHtml(i18nText('backup.destinations_refresh_status'))}</button>`:'';
+  const overview=local?`<div class="backup-folder-card">${workingCopy}${refreshStatus}</div><p class="small-muted">${escapeHtml(i18nText('backup.destinations_background'))}</p>`:'';
   const rows=destinations.map(destination=>{
     const last=backupDestinationLastVerified(destination);
-    const diskFlag=backupDestinationIsRemote(destination)?'':(backupDestinationIsSynced(destination)?(destination.same_disk===true?` · ${i18nText('backup.destinations_synced_same_disk_short')}`:(destination.same_disk===null&&destination.available?` · ${i18nText('backup.destinations_synced_disk_unknown_short')}`:'')):(destination.same_disk===true?` · ${i18nText('backup.destinations_same_disk_short')}`:(destination.same_disk===null&&destination.available?` · ${i18nText('backup.destinations_disk_unknown_short')}`:'')));const detail=`${backupDestinationKindLabel(destination)} · ${backupDestinationStatusLabel(destination)}${diskFlag} · ${last}`;
-    const location=backupDestinationLocation(destination);return `<button class="project-settings-row backup-destination-row" type="button" data-backup-destination="${escapeHtml(destination.id)}"><span><b>${escapeHtml(destination.name||i18nText('backup.destinations_local_name'))}</b><small>${escapeHtml(detail)}</small><small class="backup-destination-path" title="${escapeHtml(location)}">${escapeHtml(location)}</small></span><span class="project-settings-row-caret" aria-hidden="true">›</span></button>`;
+    const diskFlag=backupDestinationIsRemote(destination)?'':(backupDestinationIsSynced(destination)?(destination.same_disk===true?` · ${i18nText('backup.destinations_synced_same_disk_short')}`:(destination.same_disk===null&&destination.available?` · ${i18nText('backup.destinations_synced_disk_unknown_short')}`:'')):(destination.same_disk===true?` · ${i18nText('backup.destinations_same_disk_short')}`:(destination.same_disk===null&&destination.available?` · ${i18nText('backup.destinations_disk_unknown_short')}`:'')));
+    const status=`${backupDestinationKindLabel(destination)} · ${backupDestinationStatusLabel(destination)}${diskFlag}`;
+    const location=backupDestinationLocation(destination);
+    const syncScope=backupDestinationIsSynced(destination)?`<small class="backup-destination-sync">${escapeHtml(i18nText('backup.destinations_synced_notice'))}</small>`:'';
+    return `<button class="project-settings-row backup-destination-row" type="button" data-backup-destination="${escapeHtml(destination.id)}"><span><b>${escapeHtml(destination.name||i18nText('backup.destinations_local_name'))}</b><small class="backup-destination-path" title="${escapeHtml(location)}">${escapeHtml(location)}</small><small>${escapeHtml(status)}</small><small>${escapeHtml(last)}</small>${syncScope}</span><span class="project-settings-row-caret" aria-hidden="true">›</span></button>`;
   }).join('');
-  const body=`<div class="backup-destination-list">${rows||`<div class="recovery-backup-empty">${escapeHtml(i18nText('backup.destinations_empty'))}</div>`}</div>`;
-  const canAddDestination=runtimeSupports('native_filesystem')||runtimeSupports('direct_remote_backups');
-  const actions=`<button id="backupUpdateAll" class="quiet-button">${escapeHtml(i18nText('backup.destinations_update_all'))}</button>${canAddDestination?`<button id="backupAddDestination">${escapeHtml(i18nText('backup.destinations_add'))}</button>`:''}`;
+  const body=`${overview}<div class="backup-destination-list">${rows||`<div class="recovery-backup-empty">${escapeHtml(i18nText('backup.destinations_empty'))}</div>`}</div>`;
+  const actions=`<button id="backupUpdateAll" class="quiet-button">${escapeHtml(i18nText('backup.destinations_update_all'))}</button>
+    ${canAddDestination?`<button id="backupAddDestination"${canPickFolder?' class="quiet-button"':''}>${escapeHtml(i18nText('backup.destinations_add'))}</button>`:''}
+    ${canPickFolder?`<button id="backupChooseFolder">${escapeHtml(i18nText('backup.destinations_choose_folder'))}</button>`:''}`;
   if(refreshOnly)renderModal(i18nText('backup.destinations_title'),body,actions,onDismiss);else showModal(i18nText('backup.destinations_title'),body,actions,onDismiss);
-  $('#backupUpdateAll').onclick=async()=>{const button=$('#backupUpdateAll');button.disabled=true;try{await api('/api/recovery-backups/update',{method:'POST'});toast(i18nText('backup.destinations_update_queued'));setTimeout(()=>openBackups(onDismiss,true),250)}catch(error){button.disabled=false;toast(error?.message||i18nText('backup.destinations_failed'),4200)}};
-  const addDestination=$('#backupAddDestination');if(addDestination)addDestination.onclick=async()=>{const button=addDestination,label=button.textContent;button.disabled=true;try{const destinationKind=await chooseBackupDestinationKind();if(!destinationKind){button.disabled=false;return}button.textContent=i18nSource('Creating…');let result;if(destinationKind==='google_drive'){const destination=await promptGoogleDriveConnection();if(!destination){button.disabled=false;button.textContent=label;return}result={destination}}else if(destinationKind==='webdav'){const connection=await promptWebDAVConnection();if(!connection){button.disabled=false;button.textContent=label;return}result=await api('/api/backup-destinations/webdav',{method:'POST',body:JSON.stringify(connection)})}else{const path=await chooseBackupDestinationFolder();if(!path){button.disabled=false;button.textContent=label;return}result=await api('/api/backup-destinations',{method:'POST',body:JSON.stringify({path,destination_kind:destinationKind})})}const destination=result.destination||{};toast(backupDestinationNotice(destination,false),destination.same_disk===false?3200:5600);openBackups(onDismiss,true)}catch(error){button.disabled=false;button.textContent=label;toast(error?.message||i18nText('backup.destinations_failed'),4200)}};
-  $$('[data-backup-destination]').forEach(button=>button.onclick=()=>{const id=button.dataset.backupDestination;const destination=destinations.find(item=>String(item.id)===String(id));if(!destination)return;closeModal(false);openBackupDestinationDetails(destination,onDismiss)});
+
+  const refresh=$('#backupRefreshStatus');
+  if(refresh)refresh.onclick=async()=>{
+    refresh.disabled=true;
+    if(await openBackups(onDismiss,true))$('#backupRefreshStatus')?.focus();
+    refresh.disabled=false;
+  };
+  $('#backupUpdateAll').onclick=async event=>{
+    const button=event.currentTarget;
+    const revision=modalRevision;
+    button.disabled=true;
+    try{
+      await flushSave();
+      if(revision!==modalRevision)return;
+      await api('/api/recovery-backups/update',{method:'POST'});
+      toast(i18nText('backup.destinations_update_queued'));
+      if(revision===modalRevision)await openBackups(onDismiss,true);
+    }catch(error){
+      if(revision===modalRevision)toast(error?.message||i18nText('backup.destinations_failed'),4200);
+    }finally{button.disabled=false}
+  };
+  const chooseFolder=$('#backupChooseFolder');
+  if(chooseFolder)chooseFolder.onclick=()=>addBackupDestination('local',chooseFolder,onDismiss);
+  const addDestination=$('#backupAddDestination');
+  if(addDestination)addDestination.onclick=()=>addBackupDestination(null,addDestination,onDismiss);
+  $$('[data-backup-destination]').forEach(button=>button.onclick=()=>{
+    const destination=destinations.find(item=>String(item.id)===button.dataset.backupDestination);
+    if(!destination)return;
+    closeModal(false);
+    openBackupDestinationDetails(destination,onDismiss);
+  });
 }
 async function openBackups(onDismiss=null,refreshOnly=false){
-  const payload=await api('/api/backup-destinations');
-  return renderBackups(payload.destinations||[],onDismiss,refreshOnly);
+  const revision=modalRevision;
+  const projectId=currentProjectIdentity();
+  const stillCurrent=()=>revision===modalRevision&&projectId===currentProjectIdentity();
+  try{
+    const payload=await api('/api/backup-destinations');
+    if(!stillCurrent())return false;
+    renderBackups(payload.destinations||[],onDismiss,refreshOnly);
+    return true;
+  }catch(error){
+    if(stillCurrent())toast(error?.message||i18nText('backup.destinations_failed'),4200);
+    return false;
+  }
 }
 async function openBackupRetentionConfigure(destination,onDismiss=null){
   const history=destination.remote_history_retention||'90_days',recovery=destination.recovery_retention_profile||'standard',remote=backupDestinationIsRemote(destination);
