@@ -82,10 +82,8 @@ def test_hosted_word_and_zip_keep_formatting_and_portability_without_local_works
         raw=export_docx_bytes(domain,one.assets,one.projects.get(pid),pid,owner)
     paragraph=next(p for p in Document(io.BytesIO(raw)).paragraphs if p.text.startswith('Bold'))
     assert paragraph.text=='Bold\nbreak' and paragraph.runs[0].bold
-    _,archive=_readable_zip(one.projects,pid,owner)
-    with archive:
-        readable=archive.read()
-    with zipfile.ZipFile(io.BytesIO(readable)) as archive:
+    _,stream=_readable_zip(one.projects,pid,owner)
+    with stream, zipfile.ZipFile(stream) as archive:
         with zipfile.ZipFile(io.BytesIO(archive.read('Project.breadmaker'))) as recovery:
             assert json.loads(recovery.read('manifest.json'))['format_version']==3
         restored=HostedProjectPackageService(make().projects).import_bytes(archive.read('Project.breadmaker'),owner)

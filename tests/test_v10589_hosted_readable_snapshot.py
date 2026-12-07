@@ -39,9 +39,9 @@ def test_readable_hosted_sparse_canvas_map_and_frozen_history_restore_unchanged(
     def freeze(self,*args):
         raw=native(*args);captured.append(raw);return raw
     monkeypatch.setattr(HostedProjectPackageService,'export_bytes',freeze)
-    _,data=_readable_zip(one.projects,pid,OWNER)
+    _,stream=_readable_zip(one.projects,pid,OWNER)
     assert len(captured)==1
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+    with stream, zipfile.ZipFile(stream) as archive:
         assert archive.read('Project.breadmaker')==captured[0]
         assert archive.read('assets/'+saved.api_path.rsplit('/',1)[-1])==payload
         assert 'not a desktop-native' in archive.read('README.txt').decode()
@@ -97,8 +97,8 @@ def test_hosted_readable_does_not_requery_live_content_after_capture(monkeypatch
                 {'text_content':'Live after','content_html':'Live after'},user_id=OWNER)
         return native(*args)
     monkeypatch.setattr(renderer,'docx_bytes',render)
-    _,data=_readable_zip(one.projects,pid,OWNER)
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+    _,stream=_readable_zip(one.projects,pid,OWNER)
+    with stream, zipfile.ZipFile(stream) as archive:
         text=archive.read(next(n for n in archive.namelist() if n.startswith('documents/') and n.endswith('.txt'))).decode()
         assert 'Frozen before' in text and 'Live after' not in text
         assert 'Live after' not in archive.read('data/project-content.json').decode()
