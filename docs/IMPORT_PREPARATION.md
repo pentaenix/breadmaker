@@ -84,7 +84,8 @@ Hosted-v3 import reads individual records inside `project.json`. Its per-record
 ceiling is 64 MiB and the whole expanded archive remains capped at 256 MiB.
 The v3 exporter writes records incrementally within those same limits. Large
 validated payloads stay compressed during native and hosted import planning.
-Plan serialization emits the same canonical JSON and replay fingerprints.
+Size checks, hashes and gzip capture consume canonical JSON incrementally.
+The multipart temporary file closes before preparation begins.
 Readable ZIP streams the finished file and limits concurrent downloads until
 their temporary files close.
 

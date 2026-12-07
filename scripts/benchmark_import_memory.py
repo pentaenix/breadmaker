@@ -139,7 +139,7 @@ def measure(fixture, source_sha, require_memory_mib):
     from hosted.package_import import PackageImport
     from hosted.firestore.memory import MemoryDocumentStore
     from hosted.storage.memory import MemoryObjectStore
-    from hosted.http_api import _bounded_upload, _package_import_call
+    from hosted.http_api import _read_project_upload, _package_import_call
     from security.hosted_guardrails import HostedLimits
     from types import SimpleNamespace
     if require_memory_mib and cgroup_value('memory.max') != str(require_memory_mib * 1024**2):
@@ -151,7 +151,7 @@ def measure(fixture, source_sha, require_memory_mib):
     api = fastapi.FastAPI()
     @api.post('/api/projects/import')
     async def capture(request: fastapi.Request, file: fastapi.UploadFile = fastapi.File(...)):
-        raw = await _bounded_upload(file, max_bytes=64 * 1024**2)
+        raw = await _read_project_upload(file, max_bytes=64 * 1024**2)
         docs, objects = MemoryDocumentStore(), MemoryObjectStore()
         actor = 'usr_' + '1' * 32
         docs.run_transaction(lambda tx: tx.create(('users', actor), {'status': 'active'}))

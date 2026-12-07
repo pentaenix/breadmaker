@@ -1,4 +1,5 @@
 """Large hosted archives retain canonical history through bounded preparation."""
+import gzip
 import io
 import json
 import zipfile
@@ -9,6 +10,7 @@ import pytest
 from hosted.hosted_archive_json import iter_entities, write_entities
 from hosted.native_package import prepare_project_package
 from hosted.package_import import PackageImport, _json
+from hosted.package_import_snapshot import encode_snapshot
 
 
 PID = 'a' * 32
@@ -38,7 +40,13 @@ def test_compact_large_history_and_small_plan_use_the_same_canonical_wire_bytes(
     compact = prepare_project_package(payload, PID, compact=True)
     service = PackageImport.__new__(PackageImport)
     context = {'project_id': PID, 'stamp': '2026-12-06T00:00:00Z'}
-    assert _json(service._batches(ordinary, context)) == _json(service._batches(compact, context))
+    baseline = service._batches(ordinary, context)
+    packed = service._batches(compact, context)
+    assert _json(baseline) == _json(packed)
+    binding = {'job_id': 'job', 'actor': 'actor', 'project_id': PID, 'source_sha256': 'source',
+               'operation': 'operation'}
+    raw = _json({'v': 1, **binding, 'index': 0, 'first_batch': 0, 'batches': baseline})
+    assert encode_snapshot(binding, 0, 0, packed) == (gzip.compress(raw, mtime=0), len(raw))
 
 
 @pytest.mark.parametrize('tail', [b' trailing', b'{}', b'\0'])

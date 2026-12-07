@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import gzip
 import base64
+import io
 import json
 import zlib
 from dataclasses import dataclass
 
 from hosted.firestore.contracts import HostedValidationError
-from hosted.package_import_payload import PackedJSON, canonical_plan_bytes
+from hosted.package_import_payload import PackedJSON, canonical_plan_bytes, canonical_plan_size, write_canonical_plan
 
 TARGET_SNAPSHOT_BYTES = 16 * 1024**2
 MAX_PLAN_BYTES = 256 * 1024**2
@@ -49,6 +50,13 @@ def _invalid():
 def _json(value):
     try:
         return canonical_plan_bytes(value, default=_encode_special)
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        raise _invalid() from None
+
+
+def _size(value):
+    try:
+        return canonical_plan_size(value, default=_encode_special)
     except (ValueError, TypeError, UnicodeError, RecursionError):
         raise _invalid() from None
 
@@ -94,7 +102,7 @@ def group_batches(batches):
     _validate_batches(batches)
     groups, current, first, size = [], [], 0, 2
     for index, batch in enumerate(batches):
-        batch_size = len(_json(batch))
+        batch_size = _size(batch)
         if batch_size > MAX_PLAN_BYTES:
             raise HostedValidationError('HOSTED_IMPORT_SNAPSHOT_TOO_LARGE')
         if current and size + 1 + batch_size > TARGET_SNAPSHOT_BYTES:
@@ -109,7 +117,7 @@ def group_batches(batches):
 def _validate_original_sizes(binding, first_batch, batches):
     for offset, batch in enumerate(batches):
         original = {'v': 1, **binding, 'index': first_batch + offset, 'items': batch}
-        if len(_json(original)) > MAX_PLAN_BYTES:
+        if _size(original) > MAX_PLAN_BYTES:
             raise HostedValidationError('HOSTED_IMPORT_SNAPSHOT_TOO_LARGE')
 
 
@@ -118,10 +126,14 @@ def encode_snapshot(binding, index, first_batch, batches):
     _validate_range(index, first_batch)
     _validate_batches(batches)
     _validate_original_sizes(binding, first_batch, batches)
-    source = _json({'v': 1, **binding, 'index': index, 'first_batch': first_batch, 'batches': batches})
-    if len(source) > MAX_DECODED_BYTES:
+    envelope = {'v': 1, **binding, 'index': index, 'first_batch': first_batch, 'batches': batches}
+    length = _size(envelope)
+    if length > MAX_DECODED_BYTES:
         raise HostedValidationError('HOSTED_IMPORT_SNAPSHOT_TOO_LARGE')
-    return gzip.compress(source, mtime=0), len(source)
+    encoded = io.BytesIO()
+    with gzip.GzipFile(filename='', fileobj=encoded, mode='wb', mtime=0) as stream:
+        write_canonical_plan(envelope, stream.write, default=_encode_special)
+    return encoded.getvalue(), length
 
 
 def decode_snapshot(encoded, *, binding, index, first_batch, batch_count,

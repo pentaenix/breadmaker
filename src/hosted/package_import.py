@@ -23,7 +23,7 @@ from hosted.firestore.model_registry import MODELS
 from hosted.firestore.repositories import _fingerprint, render_model_path
 from hosted.idempotency import stable_entity_id, stable_project_id
 from hosted.import_staging import package_import_staging
-from hosted.package_import_payload import canonical_plan_bytes
+from hosted.package_import_payload import canonical_plan_bytes, canonical_plan_size, write_canonical_plan
 from hosted.package_import_snapshot import _AssetBytes, _encode_special
 from hosted.packages import HostedProjectPackageService, _fields, _restore_safe, _SKIP
 from hosted.storage.keys import project_asset_key
@@ -46,7 +46,9 @@ def _json(value):
 
 
 def _hash(value):
-    return hashlib.sha256(_json(value)).hexdigest()
+    digest = hashlib.sha256()
+    write_canonical_plan(value, digest.update, default=_encode_special)
+    return digest.hexdigest()
 
 
 def _parallel(fn, items, *, workers=UPLOAD_WORKERS):
@@ -325,7 +327,7 @@ class PackageImport:
         items.extend(self._annotation_items(plan, data['project_id'], data['stamp']))
         batches, current, size = [], [], 0
         for item in items:
-            encoded_size = len(_json(item))
+            encoded_size = canonical_plan_size(item, default=_encode_special)
             if encoded_size > MAX_PLAN_BYTES:
                 raise HostedValidationError('HOSTED_IMPORT_PLAN_TOO_LARGE')
             if current and (len(current) >= BATCH_SIZE or size + encoded_size > TARGET_PLAN_BYTES):

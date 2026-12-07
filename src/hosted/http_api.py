@@ -10,6 +10,7 @@ writes through ``HostedDomainStore`` or the specialized hosted project/asset por
 
 import json
 import hashlib
+from io import BytesIO
 import re
 from contextlib import asynccontextmanager, nullcontext
 from contextvars import copy_context
@@ -428,7 +429,7 @@ async def hosted_project_import(file:UploadFile=File(...),name:str='',resumable:
             raise HTTPException(409,detail={'code':'HOSTED_IMPORT_CLIENT_REFRESH_REQUIRED',
                 'message':'Refresh this page, then select the same file to continue this import safely.'})
         budget=min(64*1024*1024,_HOSTED_LIMITS.project_package_bytes if _HOSTED_LIMITS else 64*1024*1024)
-        payload=await _bounded_upload(file,max_bytes=budget)
+        payload=await _read_project_upload(file,max_bytes=budget)
         uid=_uid();operation=operation_for('project_import')
         if resumable:
             if operation is None:raise HostedValidationError('HOSTED_IMPORT_IDEMPOTENCY_KEY_REQUIRED')
@@ -538,14 +539,23 @@ async def _bounded_upload(file:UploadFile, *, max_bytes:int) -> bytes:
     Content-Length cannot be trusted as an enforcement boundary, and Cloud Run
     memory is not a durable upload staging mechanism.
     """
-    chunks=[];size=0
+    buffer=BytesIO();size=0
     while True:
         chunk=await file.read(min(1024*1024,max_bytes-size+1))
         if not chunk:break
         size+=len(chunk)
         if size>max_bytes:raise HTTPException(413,detail='HOSTED_UPLOAD_TOO_LARGE')
-        chunks.append(bytes(chunk))
-    return b''.join(chunks)
+        buffer.write(chunk)
+    return buffer.getvalue()
+
+
+async def _read_project_upload(file:UploadFile, *, max_bytes:int) -> bytes:
+    try:
+        return await _bounded_upload(file,max_bytes=max_bytes)
+    finally:
+        # The parsed multipart copy occupies the instance's memory filesystem.
+        # Validation only needs the bounded byte buffer.
+        await file.close()
 
 
 def _create(entity:str,parents:Mapping[str,str],payload:Mapping[str,Any],entity_id:str|None=None):
