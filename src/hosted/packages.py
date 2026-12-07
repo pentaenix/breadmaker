@@ -23,6 +23,8 @@ from typing import Any, Mapping
 from hosted.domain_store import _ID_FIELDS, HostedDomainStore, operation_id
 from hosted.idempotency import stable_project_id
 from hosted.import_staging import package_import_staging
+from hosted.hosted_archive_json import MAX_OTHER_ENTRY_BYTES, MAX_PROJECT_JSON_BYTES, write_entities
+from hosted.package_import_payload import unpack_json
 from hosted.firestore.ids import new_project_id, require_opaque_id, require_project_id, require_user_id
 from hosted.firestore.contracts import DocumentConflict, HostedAuthorizationError
 from hosted.firestore.model_registry import MODELS
@@ -34,8 +36,8 @@ from security.image_security import HOSTED_DEFAULT_IMAGE_BYTES, UnsafeImage, ins
 _FORMAT='breadmaker-hosted-project'
 _VERSION=3
 _MAX_PACKAGE=256*1024*1024
-_MAX_INLINE_EXPANDED=256*1024*1024
-_MAX_INLINE_ENTRY=64*1024*1024
+_MAX_INLINE_EXPANDED=MAX_PROJECT_JSON_BYTES
+_MAX_INLINE_ENTRY=MAX_OTHER_ENTRY_BYTES
 _MAX_INLINE_ASSET=12*1024*1024
 _SKIP={
     'project','project_membership','hosted_model_metadata','recovery_state','hosted_user_profile','identity_binding',
@@ -139,8 +141,10 @@ class HostedProjectPackageService:
         if self.domain.encrypted_objects is not None or self.domain.encrypted_fields is not None:
             raise ValueError('HOSTED_ENCRYPTED_PACKAGE_EXPORT_NOT_READY')
         records=self._collect_authorized_records(project_id, user_id)
-        return {logical:[{**item,'data':_portable_export_payload(logical,item['data'])} for item in rows]
-                for logical,rows in records.items()}
+        for logical,rows in records.items():
+            for item in rows:
+                item['data']=_portable_export_payload(logical,item['data'])
+        return records
 
     def _collect_authorized_records(self, project_id:str, user_id:str) -> dict[str,list[dict[str,Any]]]:
         # Reads through HostedDomainStore.list, which checks membership BEFORE
@@ -277,7 +281,8 @@ class HostedProjectPackageService:
         buffer=io.BytesIO()
         written_assets=set();asset_paths={}
         with zipfile.ZipFile(buffer,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
-            archive.writestr('project.json',json.dumps({'entities':records},sort_keys=True,separators=(',',':'),ensure_ascii=False))
+            with archive.open('project.json','w') as member:
+                expanded=write_entities(member,records)
             # Export only assets that are authoritative in Firestore. Prefix scans may
             # include immutable orphan candidates left by failed pointer-last commits and
             # those must never become portable project state.
@@ -316,6 +321,9 @@ class HostedProjectPackageService:
                 api_path='/api/assets/'+name
                 asset_paths.setdefault(archive_name,[]).append(api_path)
                 if archive_name not in written_assets:
+                    expanded+=len(payload)
+                    if expanded>_MAX_INLINE_EXPANDED:
+                        raise ValueError('HOSTED_PACKAGE_EXPANDED_TOO_LARGE')
                     archive.writestr(archive_name,payload)
                     written_assets.add(archive_name)
             # Logical asset names are product data, not GCS pointers. Canonical
@@ -323,7 +331,10 @@ class HostedProjectPackageService:
             if any(paths!=['/api/assets/img_'+name.split('/')[-1][:24]+'.'+name.rsplit('.',1)[-1]]
                    for name,paths in asset_paths.items()):
                 manifest['asset_paths']={name:sorted(set(paths)) for name,paths in asset_paths.items()}
-            archive.writestr('manifest.json',json.dumps(manifest,sort_keys=True,separators=(',',':')))
+            manifest_bytes=json.dumps(manifest,sort_keys=True,separators=(',',':')).encode()
+            if expanded+len(manifest_bytes)>_MAX_INLINE_EXPANDED:
+                raise ValueError('HOSTED_PACKAGE_EXPANDED_TOO_LARGE')
+            archive.writestr('manifest.json',manifest_bytes)
         data=buffer.getvalue()
         if len(data)>_MAX_PACKAGE:raise ValueError('HOSTED_PACKAGE_TOO_LARGE')
         return data
@@ -433,7 +444,8 @@ class HostedProjectPackageService:
                 # Budget every member *before* any archive.read() or staging write.
                 members=archive.infolist()
                 if len(members)>25000:raise ValueError('HOSTED_PACKAGE_MEMBER_LIMIT')
-                if any(i.file_size>_MAX_INLINE_ENTRY or (i.filename.startswith('assets/') and i.file_size>_MAX_INLINE_ASSET) for i in members):
+                if any(i.file_size>(_MAX_INLINE_EXPANDED if i.filename=='project.json' else _MAX_INLINE_ENTRY)
+                       or (i.filename.startswith('assets/') and i.file_size>_MAX_INLINE_ASSET) for i in members):
                     raise ValueError('HOSTED_PACKAGE_EXPANDED_TOO_LARGE')
                 if sum(i.file_size for i in members)>_MAX_INLINE_EXPANDED:
                     raise ValueError('HOSTED_PACKAGE_EXPANDED_TOO_LARGE')
@@ -445,7 +457,7 @@ class HostedProjectPackageService:
                         return self._import_v3(archive,manifest,user_id,name_override=name_override,import_operation=operation)
                     if str(manifest.get('package_format') or '')=='breadmaker-project' and int(manifest.get('package_version') or 0)==2:
                         return self._import_legacy_v2(archive,manifest,user_id,name_override=name_override,import_operation=operation)
-        except (KeyError,zipfile.BadZipFile,json.JSONDecodeError,UnicodeDecodeError) as exc:
+        except (KeyError,zipfile.BadZipFile,json.JSONDecodeError,UnicodeDecodeError,RecursionError) as exc:
             raise ValueError('HOSTED_PACKAGE_INVALID') from exc
         raise ValueError('HOSTED_PACKAGE_UNSUPPORTED')
 
@@ -686,7 +698,7 @@ class HostedProjectPackageService:
     def _import_v3(self,archive:zipfile.ZipFile,manifest:Mapping[str,Any],user_id:str,*,name_override:str|None,import_operation:str|None=None):
         from hosted.native_package import _prepare_hosted_archive
         pid=self._new_import_project_id(import_operation)
-        plan=_prepare_hosted_archive(archive,manifest,pid,name_override=name_override,excluded=_SKIP)
+        plan=_prepare_hosted_archive(archive,manifest,pid,name_override=name_override,excluded=_SKIP,compact=True)
         try:
             self._stage_native_plan(pid,user_id,plan)
             return self._finish_import(pid,plan['title'],user_id)
@@ -696,7 +708,7 @@ class HostedProjectPackageService:
     def _import_legacy_v2(self,archive:zipfile.ZipFile,manifest:Mapping[str,Any],user_id:str,*,name_override:str|None,import_operation:str|None=None):
         from hosted.native_package import prepare_native_archive
         pid=self._new_import_project_id(import_operation)
-        plan=prepare_native_archive(archive,manifest,pid,name_override=name_override,excluded=_SKIP)
+        plan=prepare_native_archive(archive,manifest,pid,name_override=name_override,excluded=_SKIP,compact=True)
         try:
             self._stage_native_plan(pid,user_id,plan)
             return self._finish_import(pid,plan['title'],user_id)
@@ -705,7 +717,7 @@ class HostedProjectPackageService:
 
     def _stage_native_plan(self,pid:str,user_id:str,plan) -> None:
         for item in plan['records']:
-            self._stage_entity(item['entity'],item['parents'],item['data'],entity_id=item['id'])
+            self._stage_entity(item['entity'],item['parents'],unpack_json(item['data']),entity_id=item['id'])
         self._stage_annotation_records(pid,plan['annotations'])
         for asset in plan['assets']:
             self._stage_asset(pid,user_id,asset['data'],asset['extension'],expected_digest=asset['sha256'],source_path=asset['path'])

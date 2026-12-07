@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 from anyio import CapacityLimiter, to_thread
 from fastapi import APIRouter, Request
-from fastapi.responses import Response
+from fastapi.responses import StreamingResponse
 from backend.environment import runtime
 from hosted.http_api import _pid, _uid, _error
 from hosted.packages import HostedProjectPackageService
@@ -28,17 +28,38 @@ def _readable_zip(projects,pid,uid):
         raise DocumentConflict('HOSTED_READABLE_CONCURRENT_MUTATION')
     with tempfile.TemporaryDirectory(prefix='breadmaker-hosted-readable-') as td:
         package=Path(td)/'snapshot.breadmaker';out=Path(td)/'readable.zip';package.write_bytes(payload)
+        del payload
         stem=write_hosted_readable_archive(package,out)
-        return stem,out.read_bytes()
+        return stem,out.open('rb')
+
+
+class _ReadableZIPResponse(StreamingResponse):
+    def __init__(self, stem, archive, borrower):
+        self.archive=archive
+        self.borrower=borrower
+        super().__init__(iter(lambda: archive.read(256*1024), b''),media_type='application/zip',headers={
+            'Content-Disposition':"attachment; filename*=UTF-8''"+quote(stem+'-readable.zip'),
+            'Cache-Control':'private, no-store'})
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.archive.close()
+            _capacity.release_on_behalf_of(self.borrower)
 
 
 @router.get('/api/export/zip')
 async def hosted_export_readable_zip(request:Request):
+    # Cloud Run charges the temporary archive to instance memory until the
+    # file is closed. Keep the single slot through delivery and disconnection.
+    borrower=object()
+    await _capacity.acquire_on_behalf_of(borrower)
     try:
-        # One archive per instance keeps compression and snapshot memory bounded;
-        # queued work does not occupy a thread or block the ASGI event loop.
-        stem,data=await to_thread.run_sync(_readable_zip,runtime.projects,_pid(request),_uid(),limiter=_capacity)
-    except Exception as exc:raise _error(exc)
-    return Response(data,media_type='application/zip',headers={
-        'Content-Disposition':"attachment; filename*=UTF-8''"+quote(stem+'-readable.zip'),
-        'Cache-Control':'private, no-store'})
+        stem,archive=await to_thread.run_sync(_readable_zip,runtime.projects,_pid(request),_uid())
+    except BaseException as exc:
+        _capacity.release_on_behalf_of(borrower)
+        if isinstance(exc,Exception):
+            raise _error(exc)
+        raise
+    return _ReadableZIPResponse(stem,archive,borrower)

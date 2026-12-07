@@ -87,7 +87,7 @@ def _validate_blocks(blocks):
             _fail('UNSAFE_HTML')
 
 
-def prepare_native_history(con, pid, id_maps):
+def prepare_native_history(con, pid, id_maps, *, compact=False):
     """Return payload/field overrides and validated historical image bytes.
 
     Invoke after allocating live IDs and before generic FK translation. Apply
@@ -350,8 +350,12 @@ def prepare_native_history(con, pid, id_maps):
             'snapshot_blob_b64': base64.b64encode(row['snapshot_blob']).decode('ascii'),
             'asset_refs': refs,
         }
-        if len(_json(snapshot)) > _LIMIT:
+        encoded = _json(snapshot)
+        if len(encoded) > _LIMIT:
             _fail('TOO_LARGE')
+        if compact and len(encoded) >= 64 * 1024:
+            from hosted.package_import_payload import PackedJSON
+            snapshot = PackedJSON.from_bytes(encoded)
         plan.payloads[('checkpoint', old)] = {'snapshot': snapshot}
         for key, target in {**_SOURCE_FIELDS, 'current_source_chapter_id': 'chapter'}.items():
             if key in row:

@@ -13,6 +13,8 @@ import io
 import json
 import re
 import zipfile
+from hosted.hosted_archive_json import MAX_PROJECT_JSON_BYTES, iter_entities
+from hosted.package_import_payload import pack_json, unpack_json
 import sqlite3
 import time
 from functools import lru_cache
@@ -253,7 +255,7 @@ def plan_native_records(con, pid, *, excluded=()):
     return _plan_native_records(con, pid, excluded=excluded)[0]
 
 
-def _plan_native_records(con, pid, *, excluded=()):
+def _plan_native_records(con, pid, *, excluded=(), compact=False):
     """Materialize and validate records plus retained historical asset bytes."""
     mapping, foreign, columns, _ = _contract()
     supported = {logical: table for logical, table in mapping.items()
@@ -330,7 +332,7 @@ def _plan_native_records(con, pid, *, excluded=()):
            for rows in rows_by_entity.values() for row in rows):
         raise ValueError('HOSTED_PACKAGE_PROJECT_REFERENCE_INVALID')
     editing = native_categories(con)
-    history = prepare_native_history(con, pid, id_maps)
+    history = prepare_native_history(con, pid, id_maps, compact=compact)
     planned, paths = [], set()
     for logical in ordered:
         for row in rows_by_entity[logical]:
@@ -364,12 +366,12 @@ def _plan_native_records(con, pid, *, excluded=()):
                 payload['snapshot'] = {'legacy_snapshot_blob': payload.pop('snapshot_blob')}
             if logical == 'markup_label' and old in editing:
                 payload['editing_search_categories'] = editing[old]
-            payload.update(history.payloads.get((logical, old), {}))
+            payload.update({k: unpack_json(v) for k, v in history.payloads.get((logical, old), {}).items()})
             _reject_managed_create_fields(_canonical_payload(payload))
             # This pure encoding check does not instantiate or contact a store.
             HostedDomainStore._hybrid_payload(None, logical, payload)
             planned.append({'entity': logical, 'parents': {k: v for k, v in ids.items() if k != _ID_FIELDS[logical][0]},
-                            'data': payload, 'id': eid})
+                            'data': pack_json(payload) if compact and logical != 'annotation' else payload, 'id': eid})
     return planned, history.assets
 
 
@@ -411,7 +413,7 @@ class _ImageSources(HTMLParser):
 
 def _require_asset_closure(entries, available):
     for entry in entries:
-        stack = [(entry['data'], '')]
+        stack = [(unpack_json(entry['data']), '')]
         while stack:
             value, key = stack.pop()
             if isinstance(value, dict):
@@ -452,7 +454,7 @@ def _validate_native_schema(con):
         raise ValueError('HOSTED_PACKAGE_SCHEMA_DEFINITION_INVALID')
 
 
-def prepare_native_archive(archive, manifest, pid, *, name_override=None, excluded=()):
+def prepare_native_archive(archive, manifest, pid, *, name_override=None, excluded=(), compact=False):
     database = native_database_bytes(archive, manifest)
     assets = _validated_assets(archive)
     con = sqlite3.connect(':memory:')
@@ -482,10 +484,11 @@ def prepare_native_archive(archive, manifest, pid, *, name_override=None, exclud
         from security.content_security import find_unsafe_project_html
         if find_unsafe_project_html(con) is not None:
             raise ValueError('HOSTED_PACKAGE_UNSAFE_HTML')
-        planned, historical_assets = _plan_native_records(con, pid, excluded=excluded)
+        planned, historical_assets = _plan_native_records(con, pid, excluded=excluded, compact=compact)
         for entry in planned:
-            _validate_frozen_history(entry['entity'], entry['data'])
-            _validate_review_colors(entry['entity'], entry['data'])
+            data = unpack_json(entry['data'])
+            _validate_frozen_history(entry['entity'], data)
+            _validate_review_colors(entry['entity'], data)
         by_path = {asset['path']: asset for asset in assets}
         for path, raw in historical_assets:
             asset = _validated_asset(path, raw)
@@ -511,7 +514,7 @@ def prepare_native_package(payload, pid, *, name_override=None):
     return prepare_project_package(payload, pid, name_override=name_override, native_only=True)
 
 
-def prepare_project_package(payload, pid, *, name_override=None, native_only=False):
+def prepare_project_package(payload, pid, *, name_override=None, native_only=False, compact=False):
     """Provider-free preflight for ordinary and resumable native import callers.
 
     The result contains complete parent IDs, canonical product payloads and
@@ -530,16 +533,21 @@ def prepare_project_package(payload, pid, *, name_override=None, native_only=Fal
             if any(name.startswith('/') or '..' in name.split('/') or '\\' in name
                    for name in archive.namelist()):
                 raise ValueError('HOSTED_PACKAGE_PATH_INVALID')
-            if any(item.file_size > _MAX_INLINE_ENTRY or (item.filename.startswith('assets/') and item.file_size > _MAX_INLINE_ASSET)
-                   for item in members) or sum(item.file_size for item in members) > _MAX_INLINE_EXPANDED:
+            if sum(item.file_size for item in members) > _MAX_INLINE_EXPANDED or any(
+                    item.file_size > (MAX_PROJECT_JSON_BYTES if item.filename == 'project.json' and not native_only
+                                      else _MAX_INLINE_ENTRY)
+                    or (item.filename.startswith('assets/') and item.file_size > _MAX_INLINE_ASSET)
+                    for item in members):
                 raise ValueError('HOSTED_PACKAGE_EXPANDED_TOO_LARGE')
             manifest = json.loads(archive.read('manifest.json'))
             if isinstance(manifest, dict) and not native_only and manifest.get('format') == 'breadmaker-hosted-project' and manifest.get('format_version') == 3:
-                return _prepare_hosted_archive(archive, manifest, pid, name_override=name_override, excluded=_SKIP)
+                return _prepare_hosted_archive(archive, manifest, pid, name_override=name_override,
+                                               excluded=_SKIP, compact=compact)
             if not isinstance(manifest, dict) or manifest.get('package_format') != 'breadmaker-project' or manifest.get('package_version') != 2:
                 raise ValueError('HOSTED_PACKAGE_UNSUPPORTED')
-            return prepare_native_archive(archive, manifest, pid, name_override=name_override, excluded=_SKIP)
-    except (KeyError, zipfile.BadZipFile, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            return prepare_native_archive(archive, manifest, pid, name_override=name_override,
+                                          excluded=_SKIP, compact=compact)
+    except (KeyError, zipfile.BadZipFile, json.JSONDecodeError, UnicodeDecodeError, RecursionError) as exc:
         raise ValueError('HOSTED_PACKAGE_INVALID') from exc
 
 
@@ -646,46 +654,44 @@ def _validate_rendered_payload(logical, data):
             stack.extend(value)
 
 
-def _prepare_hosted_archive(archive, manifest, pid, *, name_override=None, excluded=()):
+def _prepare_hosted_archive(archive, manifest, pid, *, name_override=None, excluded=(), compact=False):
     """Preserve v3 support for the resumable upload path with the same plan API."""
     from hosted.packages import _restore_safe, _portable_import_payload
-    snapshot = json.loads(archive.read('project.json'))
-    if not isinstance(snapshot, dict) or not isinstance(snapshot.get('entities'), dict):
-        raise ValueError('HOSTED_PACKAGE_INVALID')
-    entities = snapshot['entities']
     if len(archive.namelist()) != len(set(archive.namelist())):
         raise ValueError('HOSTED_PACKAGE_DUPLICATE_PATH')
-    records, annotations, paths = [], [], set()
-    ordered = sorted((name for name in entities if name in MODELS and name not in excluded),
-                     key=lambda name: (len(MODELS[name].path_template.split('/')), name))
-    for logical in ordered:
+    by_entity, annotation_rows, paths = {}, [], set()
+    for logical, item in iter_entities(archive):
+        if logical not in MODELS or logical in excluded:
+            continue
         model = MODELS[logical]
         fields = _fields(model.path_template)
-        items = entities[logical]
-        if logical not in _ID_FIELDS or not isinstance(items, list):
+        if logical not in _ID_FIELDS:
             raise ValueError('HOSTED_PACKAGE_ENTITY_UNSUPPORTED')
-        for item in items:
-            if not isinstance(item, dict) or not isinstance(item.get('ids'), dict) or not isinstance(item.get('data'), dict):
-                raise ValueError('HOSTED_PACKAGE_INVALID')
-            ids = {str(key): str(value) for key, value in item['ids'].items()}
-            ids['project_id'] = pid
-            path = render_model_path(model, **ids)
-            if path in paths:
-                raise ValueError('HOSTED_PACKAGE_ENTITY_COLLISION')
-            paths.add(path)
-            data = {key: _restore_safe(value) for key, value in item['data'].items()}
-            data.pop('project_id', None)
-            data = _portable_import_payload(logical, data, ids=ids, entity_id=ids[fields[-1]])
-            _reject_managed_create_fields(_canonical_payload(data))
-            HostedDomainStore._hybrid_payload(None, logical, data)
-            _validate_rendered_payload(logical, data)
-            if logical == 'annotation':
-                annotations.append({'ids': ids, 'data': data})
-            else:
-                records.append({'entity': logical, 'parents': {key: value for key, value in ids.items() if key != fields[-1]},
-                                'id': ids[fields[-1]], 'data': data})
-            if len(records) + len(annotations) > _MAX_ROWS:
-                raise ValueError('HOSTED_PACKAGE_ENTITY_LIMIT')
+        if not isinstance(item, dict) or not isinstance(item.get('ids'), dict) or not isinstance(item.get('data'), dict):
+            raise ValueError('HOSTED_PACKAGE_INVALID')
+        ids = {str(key): str(value) for key, value in item['ids'].items()}
+        ids['project_id'] = pid
+        path = render_model_path(model, **ids)
+        if path in paths:
+            raise ValueError('HOSTED_PACKAGE_ENTITY_COLLISION')
+        paths.add(path)
+        if len(paths) > _MAX_ROWS:
+            raise ValueError('HOSTED_PACKAGE_ENTITY_LIMIT')
+        data = {key: _restore_safe(value) for key, value in item['data'].items()}
+        data.pop('project_id', None)
+        data = _portable_import_payload(logical, data, ids=ids, entity_id=ids[fields[-1]])
+        _reject_managed_create_fields(_canonical_payload(data))
+        HostedDomainStore._hybrid_payload(None, logical, data)
+        _validate_rendered_payload(logical, data)
+        if logical == 'annotation':
+            annotation_rows.append({'ids': ids, 'data': data})
+        else:
+            by_entity.setdefault(logical, []).append({
+                'entity': logical, 'parents': {key: value for key, value in ids.items() if key != fields[-1]},
+                'id': ids[fields[-1]], 'data': pack_json(data) if compact else data,
+            })
+    ordered = sorted(by_entity, key=lambda logical: (len(MODELS[logical].path_template.split('/')), logical))
+    records = [record for logical in ordered for record in by_entity[logical]]
     assets = _validated_assets(archive)
     aliases = manifest.get('asset_paths')
     names = {'assets/' + asset['path'].rsplit('/', 1)[-1] for asset in assets}
@@ -711,4 +717,4 @@ def _prepare_hosted_archive(archive, manifest, pid, *, name_override=None, exclu
     assets = expanded
     _require_asset_closure(records, {asset['path'] for asset in assets})
     title = str(name_override or manifest.get('title') or 'Imported Project').strip()[:240] or 'Imported Project'
-    return {'title': title, 'records': records, 'annotations': annotations, 'assets': assets}
+    return {'title': title, 'records': records, 'annotations': annotation_rows, 'assets': assets}

@@ -14,6 +14,7 @@ import zipfile
 
 from formats.readable_archive import write_snapshot_copies
 from hosted.domain_store import _ID_FIELDS
+from hosted.hosted_archive_json import MAX_OTHER_ENTRY_BYTES, iter_entities
 
 _MAX_BYTES=256*1024*1024
 _REFERENCE_ENTITIES={
@@ -73,20 +74,23 @@ def write_hosted_readable_archive(package,destination):
         assets=[name for name in names if re.fullmatch(r'assets/[a-f0-9]{64}\.(?:png|jpg|webp)',name)]
         if len(names)!=len(set(names)) or len(names)>50000 or set(names)!={'manifest.json','project.json',*assets}:
             raise ValueError('HOSTED_READABLE_SNAPSHOT_INVALID')
-        if sum(info.file_size for info in infos)>_MAX_BYTES or any(info.file_size>64*1024*1024 for info in infos):
+        if sum(info.file_size for info in infos)>_MAX_BYTES or any(
+                info.filename!='project.json' and info.file_size>MAX_OTHER_ENTRY_BYTES for info in infos):
             raise ValueError('HOSTED_READABLE_SNAPSHOT_TOO_LARGE')
         if source.getinfo('manifest.json').file_size>2*1024*1024:
             raise ValueError('HOSTED_READABLE_SNAPSHOT_TOO_LARGE')
-        manifest=json.loads(source.read('manifest.json'));document=json.loads(source.read('project.json'))
+        manifest=json.loads(source.read('manifest.json'))
         if not isinstance(manifest,dict) or manifest.get('format')!='breadmaker-hosted-project' or manifest.get('format_version')!=3 or manifest.get('authorization_portable') is not False:
             raise ValueError('HOSTED_READABLE_SNAPSHOT_UNSUPPORTED')
-        if not isinstance(document,dict) or not isinstance(document.get('entities'),dict):
-            raise ValueError('HOSTED_READABLE_SNAPSHOT_INVALID')
         for name in assets:
             if source.getinfo(name).file_size>12*1024*1024:raise ValueError('HOSTED_READABLE_SNAPSHOT_TOO_LARGE')
             if hashlib.sha256(source.read(name)).hexdigest()!=name.split('/')[1].split('.')[0]:
                 raise ValueError('HOSTED_READABLE_ASSET_HASH_MISMATCH')
-        content={table:_rows(document['entities'],logical,manifest.get('source_project_id')) for logical,table in _REFERENCE_ENTITIES.items()}
+        entities={}
+        for logical,row in iter_entities(source):
+            if logical in _REFERENCE_ENTITIES:
+                entities.setdefault(logical,[]).append(row)
+        content={table:_rows(entities,logical,manifest.get('source_project_id')) for logical,table in _REFERENCE_ENTITIES.items()}
         tabs,chapters,blocks=_documents(content)
         # Hosted-v3 stores full-hash filenames; normal hosted manuscript paths
         # use img_<first 24 hash chars>. Match those references in readable files

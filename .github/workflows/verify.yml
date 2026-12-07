@@ -153,7 +153,7 @@ jobs:
       - name: Prove admission and repeated imports inside 512 MiB with tmpfs
         run: |
           set -euo pipefail
-          for fixture in text assets; do
+          for fixture in text history assets; do
             name="breadmaker-import-memory-$fixture"
             set +e
             docker run --name "$name" --network none --read-only --cpus 1 --memory 512m --memory-swap 512m --cgroupns private \

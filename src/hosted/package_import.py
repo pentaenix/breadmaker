@@ -23,6 +23,7 @@ from hosted.firestore.model_registry import MODELS
 from hosted.firestore.repositories import _fingerprint, render_model_path
 from hosted.idempotency import stable_entity_id, stable_project_id
 from hosted.import_staging import package_import_staging
+from hosted.package_import_payload import canonical_plan_bytes
 from hosted.package_import_snapshot import _AssetBytes, _encode_special
 from hosted.packages import HostedProjectPackageService, _fields, _restore_safe, _SKIP
 from hosted.storage.keys import project_asset_key
@@ -41,8 +42,7 @@ _EMPTY_CHAIN = '0' * 64
 
 
 def _json(value):
-    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'),
-                      allow_nan=False, default=_encode_special).encode()
+    return canonical_plan_bytes(value, default=_encode_special)
 
 
 def _hash(value):
@@ -367,7 +367,7 @@ class PackageImport:
                 # immutable continuation is already retained; do not reparse.
                 return self._public(old)
         from hosted.native_package import prepare_project_package
-        plan = prepare_project_package(raw, pid, name_override=name_override)
+        plan = prepare_project_package(raw, pid, name_override=name_override, compact=True)
         stamp = self.projects.domain.clock.now_iso()
         data = {'v': 1, 'actor': uid, 'job_id': job, 'project_id': pid, 'operation': op,
                 'name_override': name, 'title': plan['title'], 'source_sha256': source_hash,
@@ -396,6 +396,7 @@ class PackageImport:
         if data['phase'] != 'preparing':
             return self._public(data)
         batches = self._batches(plan, data)
+        del plan
         # Pin the complete pure plan before the first source-plan publication.
         # On a replica/version change the same archive cannot quietly become a
         # different prepared suffix after an already committed prefix.
@@ -703,7 +704,8 @@ class PackageImport:
                 part = self.documents.run_transaction(source)
                 raw = self._read_retained(uid, job, data, part)
                 from hosted.native_package import prepare_project_package
-                plan = prepare_project_package(raw, data['project_id'], name_override=data['name_override'] or None)
+                plan = prepare_project_package(raw, data['project_id'], name_override=data['name_override'] or None,
+                                               compact=True)
                 return self._capture_snapshot(raw, uid, job, data, self._batches(plan, data))
             if data['prepared_batches'] == data['total_batches']:
                 return self._prepare_plans(uid, job, data, [])

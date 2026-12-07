@@ -12,6 +12,7 @@ import zlib
 from dataclasses import dataclass
 
 from hosted.firestore.contracts import HostedValidationError
+from hosted.package_import_payload import PackedJSON, canonical_plan_bytes
 
 TARGET_SNAPSHOT_BYTES = 16 * 1024**2
 MAX_PLAN_BYTES = 256 * 1024**2
@@ -36,6 +37,8 @@ class _AssetBytes:
 def _encode_special(value):
     if type(value) is _AssetBytes:
         return base64.b64encode(value.data).decode('ascii')
+    if type(value) is PackedJSON:
+        return value.unpack()
     raise TypeError('Unsupported canonical JSON value')
 
 
@@ -45,9 +48,7 @@ def _invalid():
 
 def _json(value):
     try:
-        return json.dumps(value, sort_keys=True, ensure_ascii=False,
-                          separators=(',', ':'), allow_nan=False,
-                          default=_encode_special).encode('utf-8')
+        return canonical_plan_bytes(value, default=_encode_special)
     except (ValueError, TypeError, UnicodeError, RecursionError):
         raise _invalid() from None
 
@@ -58,7 +59,7 @@ def _json_value(value):
         return all(type(k) is str and _json_value(v) for k, v in value.items())
     if type(value) is list:
         return all(_json_value(v) for v in value)
-    return value is None or type(value) in (str, int, float, bool, _AssetBytes)
+    return value is None or type(value) in (str, int, float, bool, _AssetBytes, PackedJSON)
 
 
 def _validate_batches(batches, max_batch_items=64):

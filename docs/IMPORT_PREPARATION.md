@@ -80,6 +80,14 @@ failure mode. A proxy timeout does not prove that its worker stopped.
 
 ## Limitations and rollout
 
+Hosted-v3 import reads individual records inside `project.json`. Its per-record
+ceiling is 64 MiB and the whole expanded archive remains capped at 256 MiB.
+The v3 exporter writes records incrementally within those same limits. Large
+validated payloads stay compressed during native and hosted import planning.
+Plan serialization emits the same canonical JSON and replay fingerprints.
+Readable ZIP streams the finished file and limits concurrent downloads until
+their temporary files close.
+
 Admission is per process, not a total-instance RSS guarantee: multiple server
 processes, other endpoint workloads, provider buffers and valid large archives
 still matter. The existing 256 MiB expanded-archive and 100,000-row limits are
@@ -90,7 +98,7 @@ release. Do not claim production safety from a provider-free synthetic probe.
 
 Public CI now includes `import-memory-smoke`, required before notifying the
 private Cloud pipeline from main. It builds the unchanged pinned hosted image
-and runs text-scale and aggregate-asset synthetic captures with a 512 MiB kernel
+and runs text-scale, checkpoint history and aggregate-asset synthetic captures with a 512 MiB kernel
 cgroup cap, swap disabled, one CPU, read-only root, tmpfs and no network. It
 checks rejection before body reads and three successful captures per fixture,
 records cgroup peak/events and preserves failures. Reproduce fixture generation

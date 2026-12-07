@@ -17,6 +17,7 @@ from typing import Any
 from hosted.firestore.ids import require_project_id, require_user_id
 from hosted.firestore.memory import MemoryDocumentStore
 from hosted.firestore.repositories import HostedProjectRepository, HostedUserRepository, HostedStructuredRepository
+from hosted.hosted_archive_json import MAX_OTHER_ENTRY_BYTES, MAX_PROJECT_JSON_BYTES, iter_entities
 from hosted.packages import HostedProjectPackageService, _SKIP
 from hosted.recovery_archives import HostedRecoveryArchiveService
 from hosted.runtime_services import HostedCloudProjectRepository, ensure_hosted_user
@@ -46,36 +47,29 @@ def _inventory(payload: bytes, expected_pid: str, *, allow_private: bool = False
             items = archive.infolist()
             names = [item.filename for item in items]
             if len(names) != len(set(names)) or any(
-                item.file_size > 64 * 1024 * 1024 or item.filename.startswith('/')
+                (item.filename != 'project.json' and item.file_size > MAX_OTHER_ENTRY_BYTES) or item.filename.startswith('/')
                 or '..' in item.filename.split('/') or '\\' in item.filename for item in items
-            ) or sum(item.file_size for item in items) > 256 * 1024 * 1024:
+            ) or sum(item.file_size for item in items) > MAX_PROJECT_JSON_BYTES:
                 raise RecoveryDrillError('HOSTED_DRILL_ARCHIVE_MEMBERS_INVALID')
             manifest = json.loads(archive.read('manifest.json'))
-            document = json.loads(archive.read('project.json'))
             if (manifest.get('format') != 'breadmaker-hosted-project'
                 or manifest.get('format_version') != 3
-                or manifest.get('source_project_id') != expected_pid
-                or not isinstance(document.get('entities'), dict)):
+                or manifest.get('source_project_id') != expected_pid):
                 raise RecoveryDrillError('HOSTED_DRILL_FORMAT_INVALID')
-            entities = document['entities']
-            if any(logical not in MODELS or (logical in _SKIP and not
-                    (allow_private and logical in {'project_asset','hosted_revision_history','member_bookmark','member_ui_state'}))
-                    for logical in entities):
-                raise RecoveryDrillError('HOSTED_DRILL_ENTITY_UNREPRESENTABLE')
-            canonical: dict[str, tuple] = {}
-            for logical, records in entities.items():
-                if not isinstance(records, list):
+            fingerprints: dict[str, list[bytes]] = {}
+            for logical, record in iter_entities(archive):
+                if logical not in MODELS or (logical in _SKIP and not
+                        (allow_private and logical in {'project_asset','hosted_revision_history','member_bookmark','member_ui_state'})):
+                    raise RecoveryDrillError('HOSTED_DRILL_ENTITY_UNREPRESENTABLE')
+                if not isinstance(record, dict) or not isinstance(record.get('ids'), dict) or not isinstance(record.get('data'), dict):
                     raise RecoveryDrillError('HOSTED_DRILL_ENTITY_INVALID')
-                packed = []
-                for record in records:
-                    if not isinstance(record, dict) or not isinstance(record.get('ids'), dict) or not isinstance(record.get('data'), dict):
-                        raise RecoveryDrillError('HOSTED_DRILL_ENTITY_INVALID')
-                    # Physical project identity changes on safe restore. Every
-                    # other descendant ID/value must remain the same.
-                    ids = {k:v for k,v in record['ids'].items() if k != 'project_id'}
-                    data = {k:v for k,v in record['data'].items() if k != 'project_id'}
-                    packed.append(json.dumps([ids,data],sort_keys=True,separators=(',',':'),ensure_ascii=False))
-                canonical[logical] = tuple(sorted(packed))
+                # The project is given a fresh identity. Compare every other
+                # field by digest without retaining all decoded history bodies.
+                ids = {k:v for k,v in record['ids'].items() if k != 'project_id'}
+                data = {k:v for k,v in record['data'].items() if k != 'project_id'}
+                raw = json.dumps([ids,data],sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+                fingerprints.setdefault(logical, []).append(hashlib.sha256(raw).digest())
+            canonical = {logical: tuple(sorted(rows)) for logical, rows in fingerprints.items()}
             assets = []
             for name in names:
                 if not name.startswith('assets/'):
@@ -85,7 +79,9 @@ def _inventory(payload: bytes, expected_pid: str, *, allow_private: bool = False
                     raise RecoveryDrillError('HOSTED_DRILL_ASSET_HASH_INVALID')
                 assets.append(name)
             return canonical, tuple(sorted(assets))
-    except (zipfile.BadZipFile, KeyError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+    except RecoveryDrillError:
+        raise
+    except (zipfile.BadZipFile, KeyError, ValueError, RecursionError) as exc:
         raise RecoveryDrillError('HOSTED_DRILL_ARCHIVE_INVALID') from exc
 
 

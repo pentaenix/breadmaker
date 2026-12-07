@@ -84,6 +84,43 @@ def generate(directory):
         db.unlink()
         print(json.dumps({'fixture': kind, 'bytes': target.stat().st_size,
                           'sha256': hashlib.sha256(target.read_bytes()).hexdigest()}))
+    generate_history(directory / 'history.breadmaker')
+
+
+def generate_history(target):
+    """A valid hosted snapshot whose history alone crosses the old 64 MiB cap."""
+    from hosted.hosted_archive_json import write_entities
+
+    pid = 'c' * 32
+    rng = random.Random(20261206)
+    blocks = []
+    for index in range(3400):
+        text = ''.join(rng.choices('abcdefghijklmnopqrstuvwxyz ', k=420))
+        blocks.append({'id': f'block_{index}', 'text_content': text,
+                       'content_html': '<p>'+text+'</p>', 'block_type': 'paragraph'})
+    def record(ids, data):
+        return {'ids': {'project_id': pid, **ids}, 'data': data}
+
+    checkpoint = {'scope': 'book', 'version': 1, 'tab': {'id': 'tab_manuscript'}, 'blocks': blocks}
+    records = {
+        'document_tab': [record({'tab_id': 'tab_manuscript'}, {'title': 'Manuscript', 'is_manuscript': True})],
+        'chapter': [record({'chapter_id': 'chapter_opening'}, {'tab_id': 'tab_manuscript',
+                    'title': 'Opening', 'position': 0})],
+        'checkpoint': [record({'checkpoint_id': f'checkpoint_{index}'},
+                      {'snapshot': checkpoint, 'name': f'Checkpoint {index}', 'scope': 'book'})
+                      for index in range(24)],
+        'review': [record({'review_id': 'review_one'}, {'name': 'Review 1'})],
+        'review_snapshot': [record({'review_id': 'review_one', 'snapshot_id': 'snapshot_one'},
+                            {'snapshot': {'blocks': blocks[:40]}})],
+    }
+    with zipfile.ZipFile(target, 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr('manifest.json', json.dumps({'format': 'breadmaker-hosted-project',
+            'format_version': 3, 'title': 'Synthetic checkpoint history',
+            'source_project_id': pid, 'authorization_portable': False}))
+        with archive.open('project.json', 'w') as member:
+            assert write_entities(member, records) > 64 * 1024**2
+    print(json.dumps({'fixture': 'history', 'bytes': target.stat().st_size,
+                      'sha256': hashlib.sha256(target.read_bytes()).hexdigest()}))
 
 
 def cgroup_value(name):
@@ -165,7 +202,7 @@ def measure(fixture, source_sha, require_memory_mib):
             row = await request(index)
             assert row['status'] == 200, row
             pair.append(row)
-        expected = (28937, 0) if fixture.stem == 'text' else (0, 24)
+        expected = {'text': (28937, 0), 'history': (28, 0), 'assets': (0, 24)}[fixture.stem]
         assert all((row['records'], row['images']) == expected for row in pair if row['status'] == 200)
         return pair
     started = time.perf_counter()
