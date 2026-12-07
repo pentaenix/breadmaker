@@ -34,9 +34,9 @@ function renderProjectMenu(){
     ${projectMenuButton('projectMenuSwitch',others.length?'Switch Project':'Switch Project',{submenu:true})}
     ${projectMenuButton('projectMenuImport','Import',{submenu:true})}
     ${projectMenuButton('projectMenuExport','Export',{submenu:true})}
+    ${active&&runtimeSupports('native_filesystem')?projectMenuButton('projectMenuBackups',i18nText('backup.destinations_title')):''}
     <div class="context-sep"></div>
     ${projectMenuButton('projectMenuSettings','Project Settings…')}
-    ${active&&runtimeSupports('native_filesystem')?projectMenuButton('projectMenuBackups',i18nText('backup.destinations_title')):''}
     ${projectMenuButton('projectMenuTargets',i18nText('targets.menu'))}
     ${projectMenuButton('projectMenuLanguage',i18nText('settings.language.row_label'))}
   `;
