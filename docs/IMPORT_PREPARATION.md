@@ -86,8 +86,9 @@ The v3 exporter writes records incrementally within those same limits. Large
 validated payloads stay compressed during native and hosted import planning.
 Size checks, hashes and gzip capture consume canonical JSON incrementally.
 The multipart temporary file closes before preparation begins.
-Readable ZIP streams the finished file and limits concurrent downloads until
-their temporary files close.
+Portable export hydrates and compresses each authorized history record before
+reading the next. Readable ZIP streams the reference JSON into the archive,
+then streams the finished file and holds its slot until the temporary file closes.
 
 Admission is per process, not a total-instance RSS guarantee: multiple server
 processes, other endpoint workloads, provider buffers and valid large archives
@@ -104,6 +105,8 @@ cgroup cap, swap disabled, one CPU, read-only root, tmpfs and no network. It
 checks rejection before body reads and three successful captures per fixture,
 records cgroup peak/events and preserves failures. Reproduce fixture generation
 with `python scripts/benchmark_import_memory.py --generate /tmp/import-fixtures`.
+The history check also restores and exports the fixture in the same capped
+instance and compares every record in the exported snapshot.
 This is actual runtime/container evidence for capture and admission, not live
 authentication, provider RPCs, complete publication, or all possible archives.
 

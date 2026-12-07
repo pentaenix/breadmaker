@@ -4,6 +4,8 @@ from __future__ import annotations
 import io
 import json
 
+from hosted.package_import_payload import PackedJSON, canonical_plan_size, write_canonical_plan
+
 MAX_PROJECT_JSON_BYTES = 256 * 1024**2
 MAX_OTHER_ENTRY_BYTES = 64 * 1024**2
 _READ_SIZE = 64 * 1024
@@ -120,13 +122,15 @@ def write_entities(stream, records):
     used = 0
     encoder = json.JSONEncoder(sort_keys=True, ensure_ascii=False, separators=(',', ':'))
 
-    def write(text):
+    def write_bytes(raw):
         nonlocal used
-        raw = text.encode('utf-8')
         used += len(raw)
         if len(raw) > MAX_OTHER_ENTRY_BYTES or used > MAX_PROJECT_JSON_BYTES:
             raise ValueError('HOSTED_PACKAGE_EXPANDED_TOO_LARGE')
         stream.write(raw)
+
+    def write(text):
+        write_bytes(text.encode('utf-8'))
 
     write('{"entities":{')
     for group_index, (logical, rows) in enumerate(sorted(records.items())):
@@ -136,7 +140,12 @@ def write_entities(stream, records):
         for row_index, row in enumerate(rows):
             if row_index:
                 write(',')
-            write(encoder.encode(row))
+            if type(row.get('data')) is PackedJSON:
+                if canonical_plan_size(row, default=None) > MAX_OTHER_ENTRY_BYTES:
+                    raise ValueError('HOSTED_PACKAGE_EXPANDED_TOO_LARGE')
+                write_canonical_plan(row, write_bytes, default=None)
+            else:
+                write(encoder.encode(row))
         write(']')
     write('}}')
     return used

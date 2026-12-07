@@ -108,6 +108,25 @@ _HYBRID_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
 }
 
 _MAX_HYBRID_BYTES = 8 * 1024 * 1024
+PORTABLE_HISTORY_ENTITIES = frozenset({'checkpoint', 'review_snapshot', 'cut'})
+_COLLECTION_ORDER = ('position', 'created_at', 'id')
+
+
+def _collection_order_key(row, order_by):
+    values = []
+    for field in order_by:
+        value = row.get(field)
+        if field == 'position':
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                value = 0
+        else:
+            value = str(value or '')
+        values.append(value)
+    return tuple(values)
+
+
 # M12D: in experimental block-encryption mode, only narrow operational
 # metadata stays visible in Firestore. Unknown fields fail before publication,
 # rather than silently escaping encryption through the generic entity store.
@@ -846,6 +865,26 @@ class HostedDomainStore:
             'chapter_outlines':[{key:row.get(key) for key in
                 ('id','chapter_id','position','semantic_style','text_content')} for row in headings]}
 
+    def _authorized_collection_rows(self, model, path, auth_ids, uid, *, field=None, value=None):
+        def read(tx):
+            self.entities._authorize(tx, model, auth_ids, uid, mutation=False)
+            return [dict(row.data) for row in tx.query_collection(path, field=field, value=value)]
+        return self.documents.run_transaction(read)
+
+    def iter_portable_history(self, logical_entity, parent_ids, *, user_id):
+        """Hydrate authorized frozen history one body at a time for v3 export."""
+        if (logical_entity not in PORTABLE_HISTORY_ENTITIES or self.encrypted_fields is not None
+                or self.encrypted_objects is not None):
+            raise HostedValidationError('HOSTED_PORTABLE_HISTORY_UNAVAILABLE')
+        path, auth_ids = self._collection_path(logical_entity, parent_ids)
+        rows = self._authorized_collection_rows(self._model(logical_entity), path, auth_ids,
+                                                require_user_id(user_id))
+        # The hybrid body has no ordering fields. Sort the Firestore metadata
+        # before fetching the generation- and hash-pinned object for each row.
+        rows.sort(key=lambda row: _collection_order_key(row, _COLLECTION_ORDER))
+        for row in rows:
+            yield self._hydrate(logical_entity, row)
+
     def list(
         self,
         logical_entity: str,
@@ -854,7 +893,7 @@ class HostedDomainStore:
         user_id: str,
         field: str | None = None,
         value: Any = None,
-        order_by: tuple[str, ...] = ("position", "created_at", "id"),
+        order_by: tuple[str, ...] = _COLLECTION_ORDER,
         page_offset: int = 0,
         page_size: int | None = None,
         cache_refresh_chapters: set[str] | None = None,
@@ -868,15 +907,7 @@ class HostedDomainStore:
                 not 1<=page_size<=128 or page_offset<0):
             raise HostedValidationError('HOSTED_MANUSCRIPT_PAGE_INVALID')
         def key(row: Mapping[str, Any]):
-            out=[]
-            for name in order_by:
-                cell=row.get(name)
-                if name=='position':
-                    try:cell=int(cell)
-                    except (TypeError,ValueError):cell=0
-                else:cell=str(cell or '')
-                out.append(cell)
-            return tuple(out)
+            return _collection_order_key(row, order_by)
         def window(rows):
             ordered=sorted(rows,key=key);size=page_size
             if adaptive_page and self.encrypted_objects is None and self.encrypted_fields is None:
@@ -895,10 +926,6 @@ class HostedDomainStore:
         uid = require_user_id(user_id)
         model = self._model(logical_entity)
         collection_path, auth_ids = self._collection_path(logical_entity, parent_ids)
-
-        def read(tx):
-            self.entities._authorize(tx, model, auth_ids, uid, mutation=False)
-            return [dict(row.data) for row in tx.query_collection(collection_path, field=field, value=value)]
 
         if self.encrypted_fields is not None and self.encrypted_fields.protects(logical_entity):
             # Private fields cannot be queried in Firestore. Limit enumeration;
@@ -919,7 +946,8 @@ class HostedDomainStore:
             if page_size is not None:
                 public=window(public)
         else:
-            rows = self.documents.run_transaction(read)
+            rows = self._authorized_collection_rows(model, collection_path, auth_ids, uid,
+                                                   field=field, value=value)
             if page_size is not None:
                 rows=window(rows)
             if self.encrypted_objects is not None and logical_entity == "manuscript_block":

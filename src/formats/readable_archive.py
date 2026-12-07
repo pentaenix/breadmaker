@@ -7,6 +7,7 @@ The original .breadmaker payload remains byte-for-byte available for restoration
 """
 
 import html
+import io
 import json
 import shutil
 import sqlite3
@@ -127,7 +128,10 @@ def write_snapshot_copies(package,destination,source,title,tabs,chapters,blocks,
                 archive.writestr(path+'.html',rich);archive.writestr(path+'.txt',plain)
                 links.append('<li>'+html.escape(doc_title)+': '+ ' · '.join('<a href="'+html.escape(quote(path+'.'+ext),quote=True)+'">'+label+'</a>' for ext,label in [('html','Read'),('docx','Word'),('txt','Text')])+'</li>')
             archive.writestr('START-HERE.html',_page(title,'<h1>'+html.escape(title)+'</h1><ul>'+''.join(links)+'</ul><p>Read README.txt for contents, restoration and format limitations.</p>'))
-            archive.writestr('data/project-content.json',json.dumps({'format':'breadmaker-readable-reference','version':1,'title':title,'tables':content},ensure_ascii=False,indent=2)+'\n')
+            with archive.open('data/project-content.json','w') as member, io.TextIOWrapper(member,encoding='utf-8',newline='\n') as output:
+                json.dump({'format':'breadmaker-readable-reference','version':1,'title':title,'tables':content},
+                          output,ensure_ascii=False,indent=2)
+                output.write('\n')
             for entry,name in aliases.items():
                 with source.open(entry) as incoming,archive.open(name,'w') as outgoing:shutil.copyfileobj(incoming,outgoing)
     except Exception:

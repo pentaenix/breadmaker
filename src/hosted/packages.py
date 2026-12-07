@@ -20,11 +20,11 @@ from contextvars import copy_context
 from string import Formatter
 from typing import Any, Mapping
 
-from hosted.domain_store import _ID_FIELDS, HostedDomainStore, operation_id
+from hosted.domain_store import _ID_FIELDS, PORTABLE_HISTORY_ENTITIES, HostedDomainStore, operation_id
 from hosted.idempotency import stable_project_id
 from hosted.import_staging import package_import_staging
 from hosted.hosted_archive_json import MAX_OTHER_ENTRY_BYTES, MAX_PROJECT_JSON_BYTES, write_entities
-from hosted.package_import_payload import unpack_json
+from hosted.package_import_payload import pack_json, unpack_json
 from hosted.firestore.ids import new_project_id, require_opaque_id, require_project_id, require_user_id
 from hosted.firestore.contracts import DocumentConflict, HostedAuthorizationError
 from hosted.firestore.model_registry import MODELS
@@ -134,19 +134,20 @@ class HostedProjectPackageService:
         self.objects=projects.objects
         self.domain:HostedDomainStore=projects.domain
 
-    def _records(self, project_id:str, user_id:str) -> dict[str,list[dict[str,Any]]]:
+    def _records(self, project_id:str, user_id:str, *, compact:bool=False) -> dict[str,list[dict[str,Any]]]:
         # Normal exports (ZIP, JSON, local portability) MUST refuse opted-in
         # encryption. Never let a public download surface receive decrypted
         # manuscript/Review data from the experimental private storage modes.
         if self.domain.encrypted_objects is not None or self.domain.encrypted_fields is not None:
             raise ValueError('HOSTED_ENCRYPTED_PACKAGE_EXPORT_NOT_READY')
-        records=self._collect_authorized_records(project_id, user_id)
-        for logical,rows in records.items():
-            for item in rows:
-                item['data']=_portable_export_payload(logical,item['data'])
+        records=self._collect_authorized_records(project_id, user_id, compact=compact)
+        if not compact:
+            for logical,rows in records.items():
+                for item in rows:
+                    item['data']=_portable_export_payload(logical,item['data'])
         return records
 
-    def _collect_authorized_records(self, project_id:str, user_id:str) -> dict[str,list[dict[str,Any]]]:
+    def _collect_authorized_records(self, project_id:str, user_id:str, *, compact:bool=False) -> dict[str,list[dict[str,Any]]]:
         # Reads through HostedDomainStore.list, which checks membership BEFORE
         # decrypting any private Firestore fields or encrypted GCS payloads.
         # Used by the operator-only sealed recovery source; do not expose this
@@ -176,9 +177,12 @@ class HostedProjectPackageService:
                             item={field:ids[field] for field in parent_fields};key=tuple(sorted(item.items()))
                             if key not in seen:seen.add(key);candidates.append(item)
                 parent_sets=candidates
+            logical=model.logical_entity
+            history=compact and logical in PORTABLE_HISTORY_ENTITIES
             exported=[];ids_out=[]
             for parents in parent_sets:
-                try:rows=self.domain.list(model.logical_entity,parents,user_id=user_id)
+                try:rows=(self.domain.iter_portable_history(logical,parents,user_id=user_id)
+                          if history else self.domain.list(logical,parents,user_id=user_id))
                 except HostedAuthorizationError:
                     # Only explicitly system-managed entities may be excluded. Any
                     # other failed authoritative read must abort the whole export:
@@ -190,7 +194,12 @@ class HostedProjectPackageService:
                     entity_id=str(row.get(final) or row.get('id') or '')
                     if not entity_id:continue
                     ids={**parents,final:entity_id}
-                    exported.append({'ids':ids,'data':_public(row)})
+                    data=_public(row)
+                    if compact:
+                        data=_portable_export_payload(logical,data)
+                    if history:
+                        data=pack_json(data)
+                    exported.append({'ids':ids,'data':data})
                     ids_out.append(ids)
             if exported:
                 records[model.logical_entity]=exported
@@ -220,7 +229,7 @@ class HostedProjectPackageService:
 
     def export_bytes(self, project_id:str, user_id:str) -> bytes:
         project=self.projects.authority.get_for_user(project_id,user_id)
-        records=self._records(project_id,user_id)
+        records=self._records(project_id,user_id,compact=True)
         return self._render_package(project_id, user_id, project, records)
 
     def _sealed_recovery_source(self, project_id: str, user_id: str) -> bytes:

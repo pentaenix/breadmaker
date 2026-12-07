@@ -99,7 +99,8 @@ def generate_history(target):
         blocks.append({'id': f'block_{index}', 'text_content': text,
                        'content_html': '<p>'+text+'</p>', 'block_type': 'paragraph'})
     def record(ids, data):
-        return {'ids': {'project_id': pid, **ids}, 'data': data}
+        field, identity = next(reversed(ids.items()))
+        return {'ids': {'project_id': pid, **ids}, 'data': {**data, field: identity, 'id': identity}}
 
     checkpoint = {'scope': 'book', 'version': 1, 'tab': {'id': 'tab_manuscript'}, 'blocks': blocks}
     records = {
@@ -121,6 +122,29 @@ def generate_history(target):
             assert write_entities(member, records) > 64 * 1024**2
     print(json.dumps({'fixture': 'history', 'bytes': target.stat().st_size,
                       'sha256': hashlib.sha256(target.read_bytes()).hexdigest()}))
+
+
+def verify_history_roundtrip(fixture):
+    from hosted.firestore.memory import MemoryDocumentStore
+    from hosted.firestore.repositories import HostedProjectRepository, HostedStructuredRepository, HostedUserRepository
+    from hosted.packages import HostedProjectPackageService
+    from hosted.readable_export import _readable_zip
+    from hosted.recovery_drills import _inventory
+    from hosted.runtime_services import HostedCloudProjectRepository, ensure_hosted_user
+    from hosted.storage.memory import MemoryObjectStore
+
+    docs, actor = MemoryDocumentStore(), 'usr_' + '1' * 32
+    ensure_hosted_user(docs, user_id=actor, display_name='Synthetic roundtrip')
+    projects = HostedCloudProjectRepository(docs, MemoryObjectStore(), HostedProjectRepository(docs),
+        HostedUserRepository(HostedStructuredRepository(docs)), lambda: actor)
+    source = fixture.read_bytes()
+    original = _inventory(source, 'c' * 32)
+    restored = HostedProjectPackageService(projects).import_bytes(source, actor)['id']
+    del source
+    _, stream = _readable_zip(projects, restored, actor)
+    with stream, zipfile.ZipFile(stream) as archive:
+        assert _inventory(archive.read('Project.breadmaker'), restored) == original
+    return {'checkpoints': len(original[0]['checkpoint']), 'review_snapshots': len(original[0]['review_snapshot'])}
 
 
 def cgroup_value(name):
@@ -207,6 +231,7 @@ def measure(fixture, source_sha, require_memory_mib):
         return pair
     started = time.perf_counter()
     results = asyncio.run(run())
+    history_roundtrip = verify_history_roundtrip(fixture) if fixture.stem == 'history' else None
     events = dict(line.split() for line in (cgroup_value('memory.events') or '').splitlines())
     if require_memory_mib and any(int(events.get(key, 0)) for key in ('oom', 'oom_kill')):
         raise RuntimeError('Kernel reported an out-of-memory event')
@@ -216,7 +241,8 @@ def measure(fixture, source_sha, require_memory_mib):
         'peak_rss_kib': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
         'cgroup_memory_max': cgroup_value('memory.max'), 'cgroup_memory_peak': cgroup_value('memory.peak'),
         'cgroup_swap_max': cgroup_value('memory.swap.max'), 'cgroup_memory_events': events,
-        'results': results, 'limits': 'ASGI and multipart parser with SDK imports; runtime and cgroup reported above. Synthetic API handler and memory providers. No live auth/provider/RPC or end-to-end project publication.'}))
+        'results': results, 'history_roundtrip': history_roundtrip,
+        'limits': 'Synthetic ASGI handler and memory providers. No live auth or provider RPCs.'}))
 
 
 if __name__ == '__main__':
