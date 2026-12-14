@@ -3072,6 +3072,7 @@
     "reviews.details": "Détails…",
     "reviews.actions_for": "Actions pour {name}",
     "reviews.details_title": "Détails de la relecture",
+    "project.download_cloud": "Télécharger les projets Cloud…",
     "project.settings_unavailable_name": "Projet indisponible",
     "project.settings_unavailable_body": "Ce projet n’a pas pu être ouvert en toute sécurité. Les réglages du projet restent disponibles pour la récupération et la réinitialisation.",
     "reviews.scope": "Portée",

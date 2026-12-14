@@ -44,7 +44,7 @@ _bundled_book_capacity=BoundedSemaphore(2)
 _package_import_capacity=CapacityLimiter(2)
 _package_import_control_capacity=CapacityLimiter(2)
 
-_PROJECT_PATH_RE=re.compile(r'^/api/projects/([0-9a-f]{32})(?:/|$)')
+_PROJECT_PATH_RE=re.compile(r'^/api/(?:membership/)?projects/([0-9a-f]{32})(?:/|$)')
 _SHELL_PROJECT_RE=re.compile(r'^/p/[0-9a-f]{32}(?:/(?:canvas|maps|tasks|reviews))?/?$')
 _SHELL_PATHS={'/','/canvas','/maps','/tasks','/reviews'}
 _PUBLIC_API={'/api/runtime','/api/health','/api/auth/session','/api/auth/logout','/api/auth/csrf','/api/auth/client-config','/api/auth/session/exchange','/api/features','/api/metro-view-config','/api/locales'}
@@ -89,7 +89,7 @@ def _json_public(value: Any) -> Any:
 
 def _login_redirect(request: Request) -> RedirectResponse:
     path=canonical_request_path(request)
-    target=path if path in _SHELL_PATHS or _SHELL_PROJECT_RE.fullmatch(path) else '/'
+    target=path if path in _SHELL_PATHS or path in {'/membership','/membership/downloads'} or _SHELL_PROJECT_RE.fullmatch(path) else '/'
     if request.url.query:target+='?'+request.url.query
     return RedirectResponse(f'/auth/login?return_to={quote(target,safe="/")}',status_code=303,
                             headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
@@ -139,7 +139,11 @@ async def hosted_request_boundary(request: Request, call_next):
         return await call_next(request)
     if request.method.upper() in {'GET','HEAD'} and path=='/api/runtime':
         return JSONResponse({
-            'mode':runtime.mode,'capabilities':runtime.capabilities.public(),'metadata':runtime.capabilities.metadata(),
+            'mode':runtime.mode,'capabilities':runtime.capabilities.public(),'metadata':{
+                **runtime.capabilities.metadata(),
+                **({'cloud_membership': True} if (membership := getattr(request.app.state,'membership',None))
+                   and membership.test_account_id is None else {}),
+            },
             'auth':runtime.sessions.metadata(),'project_header':'X-Breadmaker-Project','actor_header':None if runtime.sessions.requires_authentication else 'X-Breadmaker-User',
         },headers={'Cache-Control':'no-store'})
     package_import_path=(path=='/api/projects/import' or path.startswith('/api/projects/import/jobs/'))
@@ -157,8 +161,19 @@ async def hosted_request_boundary(request: Request, call_next):
     token=request.cookies.get(runtime.sessions.cookie_name)
     try:
         async with _provider_binding(runtime.sessions,token):
-            if path.startswith('/api/') and path not in _PUBLIC_API and runtime.sessions.requires_authentication and runtime.sessions.current() is None:
+            principal=runtime.sessions.current()
+            if path.startswith('/api/') and path not in _PUBLIC_API and runtime.sessions.requires_authentication and principal is None:
                 return JSONResponse({'detail':'AUTHENTICATION_REQUIRED'},status_code=401,headers={'Cache-Control':'private, no-store'})
+            membership=getattr(request.app.state,'membership',None)
+            if membership is not None and principal is not None and membership.applies_to(principal.user_id):
+                from hosted.subscriptions.web_access import access_required
+                if access_required(path,request.method,_PUBLIC_API):
+                    if not await run_in_threadpool(membership.permits_editing,principal.user_id):
+                        if path.startswith('/api/'):
+                            return JSONResponse({'detail':'CLOUD_MEMBERSHIP_REQUIRED'},status_code=402,
+                                                headers={'Cache-Control':'private, no-store'})
+                        return RedirectResponse('/membership',status_code=303,
+                                                headers={'Cache-Control':'private, no-store'})
             project_id=''
             match=_PROJECT_PATH_RE.match(path)
             if match:project_id=match.group(1)
@@ -200,7 +215,7 @@ async def hosted_request_boundary(request: Request, call_next):
                         response.headers['Cache-Control']='private, no-store'
                     return response
     except AuthenticationError:
-        if request.method.upper() in {'GET','HEAD'} and (path in _SHELL_PATHS or _SHELL_PROJECT_RE.fullmatch(path)):
+        if request.method.upper() in {'GET','HEAD'} and (path in _SHELL_PATHS or path in {'/membership','/membership/downloads'} or _SHELL_PROJECT_RE.fullmatch(path)):
             response=_login_redirect(request)
         elif request.method.upper() in {'GET','HEAD'} and path=='/auth/login':
             # An invalid cookie must not trap the public login page behind a 401.

@@ -7,7 +7,7 @@ import os
 import re
 from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urlparse, urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -138,10 +138,21 @@ def _runtime_bootstrap_payload() -> dict:
     unsupported. Startup must be able to learn runtime/auth capabilities before touching
     installation-local identity or project state.
     """
+    metadata = runtime.capabilities.metadata()
+    if runtime.mode == 'local':
+        origin = os.environ.get('BREADMAKER_CLOUD_DOWNLOAD_ORIGIN', '').rstrip('/')
+        try:
+            parsed = urlsplit(origin)
+            loopback = (parsed.scheme == 'http' and parsed.hostname == '127.0.0.1' and parsed.port
+                        and origin == f'http://127.0.0.1:{parsed.port}')
+        except ValueError:
+            loopback = False
+        if origin == 'https://app.breadmaker.studio' or loopback:
+            metadata = {**metadata, 'cloud_download_url': origin + '/membership/downloads'}
     return {
         "mode":runtime.mode,
         "capabilities":runtime.capabilities.public(),
-        "metadata":runtime.capabilities.metadata(),
+        "metadata":metadata,
         "auth":runtime.sessions.metadata(),
         "project_header":"X-Breadmaker-Project",
         "actor_header":None if runtime.sessions.requires_authentication else "X-Breadmaker-User",

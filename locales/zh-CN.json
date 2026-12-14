@@ -3072,6 +3072,7 @@
     "reviews.details": "详情…",
     "reviews.actions_for": "{name} 的操作",
     "reviews.details_title": "审阅详情",
+    "project.download_cloud": "下载云端项目…",
     "project.settings_unavailable_name": "项目不可用",
     "project.settings_unavailable_body": "无法安全打开此项目。项目设置仍可用于恢复和重置。",
     "reviews.scope": "范围",

@@ -3072,6 +3072,7 @@
     "reviews.details": "Details…",
     "reviews.actions_for": "Actions for {name}",
     "reviews.details_title": "Review Details",
+    "project.download_cloud": "Download Cloud projects…",
     "project.settings_unavailable_name": "Unavailable project",
     "project.settings_unavailable_body": "This project could not be opened safely. Project Settings remains available for recovery and reset.",
     "reviews.scope": "Scope",
