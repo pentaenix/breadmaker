@@ -45,7 +45,8 @@ def _security_headers(request:Request) -> dict[str,str]:
     if runtime.mode=='local' or narration_enabled and narration_surface:script_policy+=" 'wasm-unsafe-eval'"
     connect_policy="'self'"+(" https://identitytoolkit.googleapis.com https://securetoken.googleapis.com" if identity_web else '')
     frame_policy="'self'"+(" https://accounts.google.com https://appleid.apple.com https://*.firebaseapp.com https://auth.breadmaker.studio" if identity_web else '')
-    membership = path == '/membership' and getattr(request.app.state, 'membership', None) is not None
+    app_state = getattr(request.scope.get('app'), 'state', None)
+    membership = path == '/membership' and getattr(app_state, 'membership', None) is not None
     form_policy = "'self'" + (' https://checkout.stripe.com https://billing.stripe.com' if membership else '')
     headers={
         'Content-Security-Policy':f"default-src 'self'; script-src {script_policy}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src {connect_policy}; frame-src {frame_policy}; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action {form_policy}",

@@ -137,12 +137,13 @@ async def hosted_request_boundary(request: Request, call_next):
     if request.method.upper() in {'GET','HEAD'} and (
             path.startswith('/static/') or re.fullmatch(r'/locales/[A-Za-z0-9_-]+\.json',path)):
         return await call_next(request)
+    app_state = getattr(request.scope.get('app'), 'state', None)
+    membership = getattr(app_state, 'membership', None)
     if request.method.upper() in {'GET','HEAD'} and path=='/api/runtime':
         return JSONResponse({
             'mode':runtime.mode,'capabilities':runtime.capabilities.public(),'metadata':{
                 **runtime.capabilities.metadata(),
-                **({'cloud_membership': True} if (membership := getattr(request.app.state,'membership',None))
-                   and membership.test_account_id is None else {}),
+                **({'cloud_membership': True} if membership and membership.test_account_id is None else {}),
             },
             'auth':runtime.sessions.metadata(),'project_header':'X-Breadmaker-Project','actor_header':None if runtime.sessions.requires_authentication else 'X-Breadmaker-User',
         },headers={'Cache-Control':'no-store'})
@@ -164,7 +165,6 @@ async def hosted_request_boundary(request: Request, call_next):
             principal=runtime.sessions.current()
             if path.startswith('/api/') and path not in _PUBLIC_API and runtime.sessions.requires_authentication and principal is None:
                 return JSONResponse({'detail':'AUTHENTICATION_REQUIRED'},status_code=401,headers={'Cache-Control':'private, no-store'})
-            membership=getattr(request.app.state,'membership',None)
             if membership is not None and principal is not None and membership.applies_to(principal.user_id):
                 from hosted.subscriptions.web_access import access_required
                 if access_required(path,request.method,_PUBLIC_API):
