@@ -73,7 +73,8 @@ function showProjectSubmenu(kind,anchor){
     if(!others.length)html='<div class="project-menu-empty">{{i18n:dynamic.html.text.div.40d28fdc}}</div>';
     html+=`<div class="context-sep"></div><button id="projectMenuBrowseAll" class="project-menu-item" type="button">{{i18n:dynamic.html.text.button.5cf51671}}</button>`;
   }else if(kind==='import'){
-    html=`${projectMenuButton('projectMenuImportManuscript','Manuscript…')}${projectMenuButton('projectMenuImportJsonProject','Import JSON…')}${projectMenuButton('projectMenuImportProject','Breadmaker Project…')}${projectMenuButton('projectMenuImportCuts','Cuts…')}`;
+    const cloudDownload=state.runtime?.mode==='local'&&state.runtime.metadata?.cloud_download_url;
+    html=`${projectMenuButton('projectMenuImportManuscript','Manuscript…')}${projectMenuButton('projectMenuImportJsonProject','Import JSON…')}${projectMenuButton('projectMenuImportProject','Breadmaker Project…')}${projectMenuButton('projectMenuImportCuts','Cuts…')}${cloudDownload?projectMenuButton('projectMenuDownloadCloud',i18nText('project.download_cloud')):''}`;
   }else if(kind==='export'){
     html=`${projectMenuButton('projectMenuExportDocx','Manuscript as DOCX')}${projectMenuButton('projectMenuExportPdf','Manuscript as PDF…')}${projectMenuButton('projectMenuExportJsonProject','JSON Project')}${projectMenuButton('projectMenuExportProject','Breadmaker Project')}${projectMenuButton('projectMenuExportZip',i18nText('export.zip.menu'))}${projectMenuButton('projectMenuExportCuts','Cuts')}`;
   }
@@ -87,6 +88,8 @@ function showProjectSubmenu(kind,anchor){
     $('#projectMenuImportManuscript').onclick=()=>{hideProjectMenu();$('#importInput').click()};
     $('#projectMenuImportJsonProject').onclick=()=>{hideProjectMenu();beginJsonImport()};
     $('#projectMenuImportProject').onclick=()=>{hideProjectMenu();$('#projectImportInput').click()};
+    const downloadCloud=$('#projectMenuDownloadCloud');
+    if(downloadCloud)downloadCloud.onclick=()=>{hideProjectMenu();window.open(state.runtime.metadata.cloud_download_url,'_blank','noopener,noreferrer')};
     $('#projectMenuImportCuts').onclick=()=>{hideProjectMenu();$('#cutsImportInput').click()};
   }else if(kind==='export'){
     $('#projectMenuExportDocx').onclick=async()=>{hideProjectMenu();await flushSave();location.href=projectScopedUrl('/api/export/docx')};

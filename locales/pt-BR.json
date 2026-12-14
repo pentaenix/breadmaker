@@ -3072,6 +3072,7 @@
     "reviews.details": "Detalhes…",
     "reviews.actions_for": "Ações para {name}",
     "reviews.details_title": "Detalhes da revisão",
+    "project.download_cloud": "Baixar projetos da nuvem…",
     "project.settings_unavailable_name": "Projeto indisponível",
     "project.settings_unavailable_body": "Este projeto não pôde ser aberto com segurança. Configurações do projeto continua disponível para recuperação e redefinição.",
     "reviews.scope": "Escopo",

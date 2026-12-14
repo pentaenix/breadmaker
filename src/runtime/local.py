@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from urllib.parse import urlsplit
 import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -320,7 +321,18 @@ class LocalCapabilityProvider:
         'realtime_collaboration':False,
     }
     def public(self):return dict(self._CAPABILITIES)
-    def metadata(self):return {'persistence':'local_workspace','identity':'local_profiles','production_ready':True}
+    def metadata(self):
+        info = {'persistence': 'local_workspace', 'identity': 'local_profiles', 'production_ready': True}
+        origin = os.environ.get('BREADMAKER_CLOUD_DOWNLOAD_ORIGIN', '').rstrip('/')
+        try:
+            parsed = urlsplit(origin)
+            loopback = (parsed.scheme == 'http' and parsed.hostname == '127.0.0.1' and parsed.port
+                        and origin == f'http://127.0.0.1:{parsed.port}')
+        except ValueError:
+            loopback = False
+        if origin == 'https://app.breadmaker.studio' or loopback:
+            info['cloud_download_url'] = origin + '/membership/downloads'
+        return info
     def supports(self,capability):return bool(self._CAPABILITIES.get(str(capability),False))
 
 

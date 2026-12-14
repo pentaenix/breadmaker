@@ -143,7 +143,11 @@ def _runtime_payload() -> dict:
     shadowed by route registration, middleware ordering, project state, or a partially
     incompatible core application import.
     """
-    return dict(request_pipeline._runtime_bootstrap_payload())
+    payload = request_pipeline._runtime_bootstrap_payload()
+    membership = getattr(core.app.state, 'membership', None)
+    if membership is not None and membership.test_account_id is None:
+        payload['metadata'] = {**payload['metadata'], 'cloud_membership': True}
+    return payload
 
 
 async def app(scope, receive, send):

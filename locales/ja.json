@@ -3072,6 +3072,7 @@
     "reviews.details": "詳細…",
     "reviews.actions_for": "{name} の操作",
     "reviews.details_title": "レビューの詳細",
+    "project.download_cloud": "クラウドプロジェクトをダウンロード…",
     "project.settings_unavailable_name": "利用できないプロジェクト",
     "project.settings_unavailable_body": "このプロジェクトを安全に開けませんでした。復旧とリセットのためにプロジェクト設定は引き続き利用できます。",
     "reviews.scope": "範囲",
