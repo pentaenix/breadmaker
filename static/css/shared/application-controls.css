@@ -179,7 +179,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   .view,.document-area,.document-scroller{min-width:0;min-height:0;overscroll-behavior:contain}
   .document-scroller,.right-panel,.chapter-tree,.document-list{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
   #manuscriptPrimaryPane>.document-toolbar{overflow:visible;flex-shrink:0;gap:4px;padding-inline:6px}
-  #manuscriptPrimaryPane>.document-toolbar>.toolbar-title-group{min-width:0;flex:1;overflow:hidden}
+  #manuscriptPrimaryPane>.document-toolbar>.toolbar-title-group{min-width:0;max-width:none;flex:1;overflow:hidden}
   #manuscriptPrimaryPane>.document-toolbar>.toolbar-spacer{display:none}
   #manuscriptPrimaryPane>.document-toolbar>.tool-icon-button,#manuscriptPrimaryPane>.document-toolbar>.editors-eye-button,#manuscriptPrimaryPane>.document-toolbar>.checkpoint-button{display:none!important}
   #manuscriptPrimaryPane .phone-manuscript-tools{display:block;min-width:40px;min-height:40px;order:5}
