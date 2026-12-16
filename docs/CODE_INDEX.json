@@ -14697,6 +14697,37 @@
       ]
     },
     {
+      "file": "src/hosted/subscriptions/http.py",
+      "lines": 290,
+      "symbols": [
+        {
+          "name": "_english",
+          "kind": "function",
+          "line": 23
+        },
+        {
+          "name": "_label",
+          "kind": "function",
+          "line": 27
+        },
+        {
+          "name": "_link",
+          "kind": "function",
+          "line": 32
+        },
+        {
+          "name": "_price",
+          "kind": "function",
+          "line": 37
+        },
+        {
+          "name": "router_for",
+          "kind": "function",
+          "line": 41
+        }
+      ]
+    },
+    {
       "file": "src/hosted/usage_consent.py",
       "lines": 131,
       "symbols": [
@@ -17811,6 +17842,32 @@
           "name": "renderSocial",
           "kind": "function",
           "line": 154
+        }
+      ]
+    },
+    {
+      "file": "static/js/features/account/membership.js",
+      "lines": 104,
+      "symbols": [
+        {
+          "name": "describeControl",
+          "kind": "function",
+          "line": 12
+        },
+        {
+          "name": "updateThemeLabel",
+          "kind": "function",
+          "line": 17
+        },
+        {
+          "name": "renderLocale",
+          "kind": "function",
+          "line": 23
+        },
+        {
+          "name": "useLanguage",
+          "kind": "function",
+          "line": 50
         }
       ]
     },
@@ -27034,6 +27091,11 @@
           "line": 177
         }
       ]
+    },
+    {
+      "file": "static/membership-theme.js",
+      "lines": 8,
+      "symbols": []
     }
   ],
   "routes": [
@@ -30889,6 +30951,55 @@
     },
     {
       "method": "GET",
+      "function": "overview",
+      "file": "src/hosted/subscriptions/http.py",
+      "line": 114,
+      "path": "/membership"
+    },
+    {
+      "method": "GET",
+      "function": "status",
+      "file": "src/hosted/subscriptions/http.py",
+      "line": 189,
+      "path": "/api/membership/status"
+    },
+    {
+      "method": "GET",
+      "function": "operator_dashboard",
+      "file": "src/hosted/subscriptions/http.py",
+      "line": 193,
+      "path": "/membership/operator"
+    },
+    {
+      "method": "POST",
+      "function": "command",
+      "file": "src/hosted/subscriptions/http.py",
+      "line": 213,
+      "path": "/api/membership/{action}"
+    },
+    {
+      "method": "GET",
+      "function": "downloads",
+      "file": "src/hosted/subscriptions/http.py",
+      "line": 242,
+      "path": "/membership/downloads"
+    },
+    {
+      "method": "GET",
+      "function": "native",
+      "file": "src/hosted/subscriptions/http.py",
+      "line": 262,
+      "path": "/api/membership/projects/{project_id}/native"
+    },
+    {
+      "method": "GET",
+      "function": "readable",
+      "file": "src/hosted/subscriptions/http.py",
+      "line": 278,
+      "path": "/api/membership/projects/{project_id}/readable"
+    },
+    {
+      "method": "GET",
       "function": "get_choice",
       "file": "src/hosted/usage_consent.py",
       "line": 105,
@@ -30902,5 +31013,5 @@
       "path": "/api/account/usage-consent"
     }
   ],
-  "route_decorator_count": 552
+  "route_decorator_count": 559
 }
