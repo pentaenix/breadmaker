@@ -1,7 +1,110 @@
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-body { margin: 0; background: Canvas; color: CanvasText; }
-main { max-width: 38rem; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.5; }
-h1 { line-height: 1.15; }
-form { margin: 0.65rem 0; }
-button { font: inherit; border: 1px solid ButtonBorder; background: ButtonFace; color: ButtonText; border-radius: 0.4rem; padding: 0.4rem 0.75rem; cursor: pointer; }
-li { margin: 0.75rem 0; }
+.membership-shell {
+    --membership-quiet: color-mix(in srgb, var(--text) 74%, var(--surface));
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.membership-shell .identity-header { flex-wrap: wrap; gap: 8px 16px; }
+.membership-shell .identity-logo { width: 34px; height: 34px; }
+.membership-card p.membership-test {
+    display: inline-block;
+    margin: 0 0 14px;
+    padding: 4px 9px;
+    border: 1px solid var(--line2);
+    border-radius: 5px;
+    color: var(--membership-quiet);
+    font-size: 12px;
+}
+
+.membership-card { max-width: 35rem; overflow-wrap: anywhere; }
+.membership-card h1 { margin: 0 0 8px; font-size: clamp(23px, 5vw, 28px); text-align: start; }
+.membership-card h2 { margin: 0; font-size: 16px; }
+.membership-card p { margin: 0 0 10px; }
+.membership-lead, .membership-downloads p { color: var(--membership-quiet); }
+
+.membership-plan {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin: 22px 0 18px;
+    padding: 14px;
+    background: var(--surface2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+
+.membership-plan p { margin: 0; }
+.membership-price strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.membership-price span { color: var(--membership-quiet); }
+.membership-status {
+    padding: 4px 8px;
+    border: 1px solid var(--line2);
+    border-radius: 5px;
+    background: var(--surface);
+    font-size: 12px;
+}
+.membership-status.is-active { border-color: var(--accent); }
+
+.membership-actions { display: grid; gap: 8px; margin-top: 22px; }
+.membership-actions form { display: block; }
+.membership-actions .identity-primary {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    text-align: center;
+}
+.membership-actions .identity-primary:hover { opacity: .88; }
+.membership-actions .membership-lead { margin: 0; text-align: center; font-size: 13px; }
+.membership-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    justify-self: start;
+    color: var(--text);
+    text-align: start;
+    text-decoration: none;
+    font-weight: 600;
+    text-underline-offset: 3px;
+}
+.membership-link:hover { color: var(--accent); text-decoration: underline; }
+
+.membership-downloads { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); }
+.membership-downloads p { margin: 6px 0 8px; }
+.membership-projects { list-style: none; margin: 18px 0 6px; padding: 0; }
+.membership-projects li { padding: 12px 0; border-block-start: 1px solid var(--line); }
+.membership-formats { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.membership-metrics { width: 100%; border-collapse: collapse; }
+.membership-metrics th, .membership-metrics td { padding: 10px 0; border-block-end: 1px solid var(--line); }
+.membership-metrics th { padding-inline-end: 12px; text-align: start; font-weight: 400; }
+.membership-metrics td { text-align: end; font-variant-numeric: tabular-nums; }
+
+.membership-shell .identity-header-actions { flex-wrap: wrap; min-width: 0; }
+.membership-account { max-width: min(45vw, 20rem); overflow-wrap: anywhere; font-weight: 600; }
+#membershipLogout { min-height: 36px; }
+.membership-benefits {
+    display: grid;
+    gap: 10px;
+    margin: 20px 0 24px;
+    padding: 0;
+    list-style: none;
+}
+.membership-benefits li { display: flex; gap: 10px; }
+.membership-benefits li::before { content: '✓'; font-weight: bold; color: var(--accent); }
+.membership-date { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.membership-date time { font-weight: 600; }
+.membership-downloads .membership-link {
+    padding: 8px 14px;
+    border: 1px solid var(--line2);
+    border-radius: 5px;
+}
+.membership-downloads .membership-link:hover { background: var(--surface2); text-decoration: none; }
+@media (max-width: 600px) {
+    .membership-shell .identity-header-actions { width: 100%; }
+    .membership-account { margin-inline-start: auto; max-width: 38vw; }
+    .membership-shell .identity-language-menu { left: 0; right: auto; }
+}

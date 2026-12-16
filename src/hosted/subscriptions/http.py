@@ -1,15 +1,41 @@
 """Authenticated membership and downloads pages for an explicitly composed sandbox."""
 from datetime import datetime
+from functools import lru_cache
 from html import escape
+import json
 from uuid import uuid4
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
+from backend.environment import APP_VERSION, LOCALES
 from hosted.firestore.ids import require_project_id
 from .contracts import BillingConflict, opaque, require_current_principal
 
 _NO_STORE = {'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer'}
+_LANGUAGES = (
+    ('en', 'English'), ('es', 'Español'), ('fr', 'Français'), ('it', 'Italiano'),
+    ('ja', '日本語'), ('pt-BR', 'Português'), ('zh-CN', '简体中文'),
+)
+
+
+@lru_cache(maxsize=1)
+def _english():
+    return json.loads((LOCALES / 'en.json').read_text(encoding='utf-8'))['strings']
+
+
+def _label(key, tag, attributes=''):
+    key = f'membership.{key}'
+    return f'<{tag}{attributes} data-membership-label="{key}">{escape(_english()[key])}</{tag}>'
+
+
+def _link(path, key, *, primary=False):
+    style = 'identity-primary' if primary else 'membership-link'
+    return _label(key, 'a', f' class="{style}" href="{escape(path)}"')
+
+
+def _price(amount):
+    return f'US${amount // 100}.{amount % 100:02d}'
 
 
 def router_for(runtime, membership, *, origin, operator_id):
@@ -28,20 +54,61 @@ def router_for(runtime, membership, *, origin, operator_id):
             raise HTTPException(404, 'NOT_FOUND')
         return actor
 
-    def button(actor, action, label, *, submit_on_return=False):
+    def button(actor, action, *, label=None, primary=False, submit_on_return=False):
         auto = ' data-checkout-return' if submit_on_return else ''
+        style = 'identity-primary' if primary else 'identity-link membership-link'
         return (f'<form action="/api/membership/{action}" method="post"{auto}>'
                 f'<input type="hidden" name="account" value="{escape(actor.user_id)}">'
                 f'<input type="hidden" name="session" value="{escape(actor.session_id)}">'
                 f'<input type="hidden" name="operation" value="{uuid4().hex}">'
-                f'<button>{escape(label)}</button></form>')
+                + _label(label or action, 'button', f' class="{style}" type="submit"') + '</form>')
 
     def page(title, body, *, status_code=200):
-        return HTMLResponse(f'<!doctype html><html lang="en"><meta charset="utf-8">'
-                            f'<meta name="viewport" content="width=device-width, initial-scale=1">'
-                            f'<title>{escape(title)}</title><link rel="stylesheet" href="/static/membership.css">'
-                            f'<main><h1>{escape(title)}</h1>{body}</main></html>', headers=_NO_STORE,
-                            status_code=status_code)
+        version = escape(APP_VERSION)
+        uid = principal().user_id
+        identity = runtime.accounts.primary_identity_for_user(uid)
+        if identity and identity.email_verified and identity.email:
+            account = identity.email
+        else:
+            account = runtime.identity.current_profile(uid)['display_name']
+        languages = ''.join(
+            f'<button type="button" lang="{code}" value="{code}" aria-current="{str(code == "en").lower()}">'
+            f'{name}</button>'
+            for code, name in _LANGUAGES
+        )
+        return HTMLResponse(
+            '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f'<title>{escape(_english()[f"membership.{title}"])} · Breadmaker</title>'
+            f'<link rel="icon" type="image/svg+xml" href="/static/breadmaker_logo.svg?v={version}">'
+            f'<link rel="stylesheet" href="/static/css/account/identity-platform.css?v={version}">'
+            f'<link rel="stylesheet" href="/static/membership.css?v={version}&amp;ui=4">'
+            f'<script src="/static/membership-theme.js?v={version}"></script>'
+            f'<script src="/static/js/core/i18n.js?v={version}" defer></script>'
+            f'<script src="/static/js/features/account/membership.js?v={version}&amp;ui=4" defer></script>'
+            '</head><body><div class="identity-login membership-shell"><header class="identity-header">'
+            '<a class="identity-brand" href="https://breadmaker.studio">'
+            '<span class="identity-logo" aria-hidden="true"></span><strong>Breadmaker</strong></a>'
+            '<div class="identity-header-actions"><details id="membershipLanguage" class="identity-language">'
+            '<summary aria-label="Language" title="Language"><svg viewBox="0 0 24 24" aria-hidden="true">'
+            '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/>'
+            '<path d="M3 12h18M5 7h14M5 17h14"/></svg></summary>'
+            f'<div class="identity-language-menu">{languages}</div></details>'
+            '<button id="membershipTheme" type="button" class="identity-icon" aria-label="Theme" title="Theme">'
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/>'
+            '<path d="M12 5a7 7 0 0 0 0 14z" fill="currentColor" stroke="none" opacity=".3"/></svg></button>'
+            f'<bdi class="membership-account">{escape(account)}</bdi>'
+            '<button type="button" id="membershipLogout" class="identity-link" data-membership-label="profile.logout">'
+            f'{escape(_english()["profile.logout"])}</button></div></header><main class="identity-center"><section class="identity-card membership-card" '
+            'aria-labelledby="membership-title">'
+            + _label('test_mode', 'p', ' class="membership-test"')
+            + _label(title, 'h1', ' id="membership-title"')
+            + _label('language_error', 'p', ' id="membershipLanguageError" class="identity-message error" role="alert" hidden')
+            + _label('logout_failed', 'p', ' id="membershipLogoutError" class="identity-message error" role="alert" hidden')
+            + body +
+            '</section></main></div></body></html>',
+            headers=_NO_STORE, status_code=status_code,
+        )
 
     @router.get('/membership')
     def overview(request: Request):
@@ -50,46 +117,73 @@ def router_for(runtime, membership, *, origin, operator_id):
         actor = principal()
         state = membership.snapshot(actor.user_id)
         paid_until = state.get('paid_until')
-        status = 'Active' if state['status'] == 'active' else 'Inactive'
-        if state['status'] == 'checking':
-            status = 'Checking payment'
-        renewal = 'Renewal canceled' if state.get('cancellation_confirmed') else None
+        active = state['status'] == 'active'
+        checking = state['status'] == 'checking'
+        status = state['status'] if active or checking else 'inactive'
+        confirming = request.query_params.get('cancel') == 'confirm' and state.get('can_cancel')
+        renewal = 'renewal_canceled' if active and state.get('cancellation_confirmed') else None
         if state.get('cancellation_result') == 'checking':
-            renewal = 'Checking cancellation'
+            renewal = 'checking_cancellation'
         price = state['plan']['amount_minor']
-        body = f'<p>Stripe sandbox · No real charges</p><p>US${price // 100}.{price % 100:02d} per month</p>'
-        body += f'<p>Membership: {status}</p>'
+        status_style = 'membership-status is-active' if active else 'membership-status'
+        body = ''
+        if state.get('can_checkout') or state.get('can_resume'):
+            benefits = ''.join(_label(key, 'li') for key in ('summary', 'storage', 'history'))
+            body = f'<ul class="membership-benefits">{benefits}</ul>'
+        body += (
+            '<div class="membership-plan">'
+            f'<p class="membership-price"><strong data-membership-cents="{price}">{_price(price)}</strong> '
+            + _label('per_month', 'span') + '</p>'
+            + _label(status, 'p', f' class="{status_style}"') + '</div>'
+        )
         if paid_until:
             end = datetime.fromisoformat(paid_until)
-            body += f'<p>Current paid period ends <time datetime="{escape(paid_until)}">{end:%d %b %Y at %H:%M} UTC</time>.</p>'
+            date_label = 'paid_until'
+            if state.get('cancellation_confirmed'):
+                date_label = 'access_end'
+            elif not confirming and not renewal and state.get('cancel_at_period_end') is False:
+                date_label = 'renewal_date'
+            body += ('<p class="membership-date">' + _label(date_label, 'span')
+                     + f' <time datetime="{escape(paid_until)}">{end:%d %b %Y at %H:%M} UTC</time></p>')
         if renewal:
-            body += f'<p>{renewal}</p>'
+            body += _label(renewal, 'p')
         if state.get('payment_collection') == 'pending':
-            body += '<p>There is an outstanding payment.</p>'
+            body += _label('outstanding_payment', 'p')
         if state.get('dispute_status') == 'open':
-            body += '<p>A card dispute is holding the access covered by that payment.</p>'
+            body += _label('dispute_open', 'p')
         if state.get('dispute_status') == 'lost':
-            body += '<p>A disputed payment was reversed.</p>'
-        if request.query_params.get('cancel') == 'confirm' and state.get('can_cancel'):
-            body += ('<h2>Cancel membership?</h2><p>You can use Breadmaker Cloud until your paid period expires. '
-                     'You can download your projects afterward.</p>'
-                     + button(actor,'cancel','Confirm cancellation') + '<p><a href="/membership">Keep membership</a></p>')
+            body += _label('dispute_lost', 'p')
+        if confirming:
+            body += ('<div class="membership-actions">' + _label('cancel_title', 'h2')
+                     + _label('cancel_effect', 'p')
+                     + button(actor, 'cancel', label='cancel_confirm', primary=True)
+                     + _link('/membership', 'cancel_keep') + '</div>')
         else:
+            body += '<div class="membership-actions">'
+            if active:
+                body += _link('/', 'open_editor', primary=True)
             if state.get('can_checkout'):
-                body += button(actor,'checkout','Subscribe')
+                body += button(actor, 'checkout', label='subscribe', primary=True)
+                body += _label('checkout_help', 'p', ' class="membership-lead"')
             if state.get('can_resume'):
-                body += button(actor,'resume','Continue to checkout')
+                body += button(actor, 'resume', primary=True)
             if state.get('can_manage'):
-                body += button(actor,'portal','Payment methods and invoices')
+                body += button(actor, 'portal')
             if state.get('can_cancel'):
-                body += '<p><a href="/membership?cancel=confirm">Cancel subscription</a></p>'
-            checkout_return = request.query_params.get('checkout') == 'return' and state['status'] == 'checking'
-            body += button(actor, 'refresh', 'Check payment status', submit_on_return=checkout_return)
+                body += _link('/membership?cancel=confirm', 'cancel')
+            checkout_return = request.query_params.get('checkout') == 'return' and checking
+            if checking or state.get('payment_collection') == 'pending':
+                body += button(actor, 'refresh', submit_on_return=checkout_return)
+            elif renewal == 'checking_cancellation':
+                body += button(actor, 'refresh', label='check_cancellation')
+            body += '</div>'
             if checkout_return:
                 body += '<script src="/static/membership-return.js" defer></script>'
-        if state['status'] == 'active':
-            body += '<p><a href="/">Open the editor</a></p>'
-        return page('Breadmaker Cloud membership', body + '<p><a href="/membership/downloads">Download my projects</a></p>')
+        body += (
+            '<div class="membership-downloads">' + _label('projects', 'h2')
+            + _label('projects_help', 'p') + _link('/membership/downloads', 'downloads') + '</div>'
+        )
+        return page('title', body)
 
     @router.get('/api/membership/status')
     def status():
@@ -101,17 +195,19 @@ def router_for(runtime, membership, *, origin, operator_id):
             raise HTTPException(404, 'NOT_FOUND')
         metrics = membership.dashboard_snapshot()
         rows = (
-            ('Active memberships', metrics['active_memberships']),
-            ('Confirmed cancellations', metrics['confirmed_cancellations']),
-            ('Pending operations', metrics['pending_operations']),
-            ('Accounts with an outstanding payment', metrics['outstanding_accounts']),
-            ('Paid invoices', metrics['paid_invoices']),
-            ('Recorded recurring subtotal', f"US${metrics['paid_recurring_subtotal_minor'] // 100}.{metrics['paid_recurring_subtotal_minor'] % 100:02d}"),
+            ('metric_active', metrics['active_memberships']),
+            ('metric_canceled', metrics['confirmed_cancellations']),
+            ('metric_pending', metrics['pending_operations']),
+            ('metric_outstanding', metrics['outstanding_accounts']),
+            ('metric_invoices', metrics['paid_invoices']),
         )
-        body = '<p>Stripe sandbox · Test figures</p><table><tbody>'
+        body = _label('test_figures', 'p', ' class="membership-lead"') + '<table class="membership-metrics"><tbody>'
         for label, value in rows:
-            body += f'<tr><th scope="row">{escape(label)}</th><td>{escape(str(value))}</td></tr>'
-        return page('Membership dashboard', body + '</tbody></table>')
+            body += '<tr>' + _label(label, 'th', ' scope="row"') + f'<td data-membership-number="{value}">{value}</td></tr>'
+        subtotal = metrics['paid_recurring_subtotal_minor']
+        body += ('<tr>' + _label('metric_subtotal', 'th', ' scope="row"')
+                 + f'<td data-membership-cents="{subtotal}">{_price(subtotal)}</td></tr>')
+        return page('dashboard', body + '</tbody></table>')
 
     @router.post('/api/membership/{action}')
     def command(request: Request, action: str, account: str = Form(), session: str = Form(),
@@ -137,11 +233,9 @@ def router_for(runtime, membership, *, origin, operator_id):
             else:
                 raise HTTPException(404, 'BILLING_ACTION_NOT_FOUND')
         except (BillingConflict, ValueError):
-            return page('Membership update pending', '<p>Open membership to check its current status.</p>'
-                        '<p><a href="/membership">Back to membership</a></p>')
+            return page('update_pending', _label('update_pending_help', 'p') + _link('/membership', 'back'))
         except RuntimeError:
-            return page('Could not confirm the update', '<p>Check payment status before trying again.</p>'
-                        '<p><a href="/membership">Back to membership</a></p>')
+            return page('update_unconfirmed', _label('update_unconfirmed_help', 'p') + _link('/membership', 'back'))
         return RedirectResponse(target, status_code=303, headers=_NO_STORE)
 
     @router.get('/membership/downloads')
@@ -155,13 +249,14 @@ def router_for(runtime, membership, *, origin, operator_id):
             actor = runtime.identity.current_actor(pid, require_membership=True)
             if actor.role != 'owner':
                 continue
-            title = escape(str(project.get('name') or project.get('title') or 'Untitled project'))
+            name = project.get('name') or project.get('title')
+            title = f'<strong>{escape(str(name))}</strong>' if name else _label('untitled', 'strong')
             path = f'/api/membership/projects/{pid}'
-            links.append(f'<li><strong>{title}</strong><br><a href="{path}/native">Breadmaker Project</a>'
-                         f' · <a href="{path}/readable">Readable ZIP</a></li>')
-        body = '<p>Import a compatible Breadmaker Project into the free desktop editor. The Readable ZIP also includes document copies.</p>'
-        body += f'<ul>{"".join(links)}</ul>' if links else '<p>No projects available to download.</p>'
-        return page('Download my projects', body + '<p><a href="/membership">Membership</a></p>')
+            links.append(f'<li>{title}<div class="membership-formats">'
+                         + _link(f'{path}/native', 'native') + _link(f'{path}/readable', 'readable') + '</div></li>')
+        body = _label('download_help', 'p', ' class="membership-lead"')
+        body += f'<ul class="membership-projects">{"".join(links)}</ul>' if links else _label('empty', 'p')
+        return page('downloads', body + '<p>' + _link('/membership', 'back') + '</p>')
 
     @router.get('/api/membership/projects/{project_id}/native')
     def native(project_id: str):
@@ -170,11 +265,10 @@ def router_for(runtime, membership, *, origin, operator_id):
         try:
             content = HostedProjectPackageService(runtime.projects).export_local_bytes(pid, uid)
         except LocalPortabilityError:
-            return page('Download your documents',
-                        '<p>This project has Cloud features that the desktop project format cannot preserve. '
-                        'The Readable ZIP includes Word and text copies you can open or import locally.</p>'
-                        f'<p><a href="/api/membership/projects/{pid}/readable">Download Readable ZIP</a></p>'
-                        '<p><a href="/membership/downloads">Back to my projects</a></p>', status_code=409)
+            body = (_label('documents_help', 'p')
+                    + '<p>' + _link(f'/api/membership/projects/{pid}/readable', 'get_readable') + '</p>'
+                    + '<p>' + _link('/membership/downloads', 'back_to_projects') + '</p>')
+            return page('documents', body, status_code=409)
         except Exception as exc:
             raise _error(exc) from exc
         return Response(content, media_type='application/zip',
