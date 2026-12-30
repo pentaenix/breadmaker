@@ -34,18 +34,44 @@ def save_blocks(cid:int,body:BlocksUpdate):
     with storage_mutations.tx() as con:
         ch=one(con,"SELECT * FROM chapters WHERE id=?",(cid,));
         if not ch: raise HTTPException(404,"Chapter not found")
-        current=storage_values.chapter_revision(con,cid)
+        existing={r['id']:dict(r) for r in con.execute("SELECT * FROM manuscript_blocks WHERE chapter_id=? ORDER BY position,id",(cid,))}
+        current=storage_values.chapter_revision_from_rows(ch,existing.values())
         if body.expected_revision and body.expected_revision!=current:
             raise HTTPException(409,detail={"code":"MANUSCRIPT_CONFLICT_001","message":"This Chapter changed after this view was loaded. Your text was not overwritten.","params":{"chapter_id":cid,"current_revision":current}})
-        existing={r['id']:dict(r) for r in con.execute("SELECT * FROM manuscript_blocks WHERE chapter_id=?",(cid,))}
-        keep=[]; t=storage_values.now(); incoming=body.blocks or [BlockIn()]
+        annotated={row[0] for row in con.execute(
+            "SELECT DISTINCT a.block_id FROM annotations a JOIN manuscript_blocks b ON b.id=a.block_id WHERE b.chapter_id=?",(cid,))}
+        bookmarked={block_id for row in con.execute(
+            "SELECT start_block_id,end_block_id FROM bookmarks WHERE project_id=? AND target_type='range'",(ch['project_id'],))
+            for block_id in row if block_id}
+        keep=[]; seen=set(); t=storage_values.now(); incoming=body.blocks or [BlockIn()]
+        # Even an ordinary keystroke arrives as a complete chapter. Unchanged
+        # canonical plain paragraphs need no HTML parse or storage rewrite.
+        plain_edit = len(incoming) == len(existing) and not annotated and not bookmarked
         for i,b in enumerate(incoming):
             block_type=b.block_type if b.block_type in VALID_BLOCK_TYPES else 'paragraph'
             semantic_style=b.semantic_style if b.semantic_style in VALID_SEMANTIC_STYLES else 'body'
             if block_type=='image': semantic_style='image'
             bid=b.id if b.id and b.id in existing else storage_values.uid('b_'); keep.append(bid)
             txt=b.text_content if block_type=='paragraph' else ''
+            old = existing.get(bid)
+            same_row = (old is not None and bid not in seen and old['position'] == i
+                        and old['block_type'] == block_type == 'paragraph'
+                        and old['semantic_style'] == semantic_style
+                        and old['scene_id'] == b.scene_id and not old['image_path']
+                        and not b.image_path and not old['image_row_id']
+                        and not old['image_description'] and not old['image_footer']
+                        and old['image_width'] == 100)
+            plain = (same_row and b.content_html == txt and txt == txt.strip()
+                     and not any(char in txt for char in '<>&\r\n\x00'))
+            plain_edit = (plain_edit and plain and semantic_style == 'body' and b.scene_id is None)
+            if (plain and bid not in annotated and bid not in bookmarked
+                    and old['text_content'] == txt == old['content_html']
+                    and old['content_hash'] == storage_values.block_content_hash(txt, txt)):
+                seen.add(bid)
+                continue
             safe_html=sanitize_inline_html(b.content_html,txt) if block_type=='paragraph' else ''
+            if safe_html != txt:
+                plain_edit = False
             image_path=b.image_path if content_security.is_safe_project_asset_path(b.image_path or '') else ''
             image_width=max(5,min(100,int(b.image_width or 100))) if block_type=='image' else 100
             image_footer=(b.image_footer or '').strip()[:4000] if block_type=='image' else ''
@@ -53,14 +79,21 @@ def save_blocks(cid:int,body:BlocksUpdate):
             image_row_id=(b.image_row_id or '').strip()[:80] if block_type=='image' else ''
             h=storage_values.block_content_hash(safe_html,txt,image_path,image_width,image_footer,image_description,image_row_id)
             if bid in existing:
-                manuscript_anchors.reanchor_block_annotations(con,bid,txt); manuscript_anchors.reanchor_block_bookmark(con,bid,txt)
-                con.execute("UPDATE manuscript_blocks SET position=?,block_type=?,semantic_style=?,content_html=?,text_content=?,image_path=?,image_width=?,image_footer=?,image_description=?,image_row_id=?,scene_id=COALESCE(?,scene_id),content_hash=?,updated_at=? WHERE id=?",(i,block_type,semantic_style,safe_html,txt,image_path,image_width,image_footer,image_description,image_row_id,b.scene_id,h,t,bid))
+                old=existing[bid]
+                if bid in annotated: manuscript_anchors.reanchor_block_annotations(con,bid,txt)
+                if bid in bookmarked: manuscript_anchors.reanchor_block_bookmark(con,bid,txt)
+                values=(i,block_type,semantic_style,safe_html,txt,image_path,image_width,image_footer,image_description,image_row_id,b.scene_id if b.scene_id is not None else old['scene_id'],h)
+                fields=('position','block_type','semantic_style','content_html','text_content','image_path','image_width','image_footer','image_description','image_row_id','scene_id','content_hash')
+                if bid in seen or values!=tuple(old[field] for field in fields):
+                    con.execute("UPDATE manuscript_blocks SET position=?,block_type=?,semantic_style=?,content_html=?,text_content=?,image_path=?,image_width=?,image_footer=?,image_description=?,image_row_id=?,scene_id=COALESCE(?,scene_id),content_hash=?,updated_at=? WHERE id=?",(*values[:10],b.scene_id,h,t,bid))
+                seen.add(bid)
             else:
                 con.execute("INSERT INTO manuscript_blocks(id,project_id,tab_id,chapter_id,scene_id,position,block_type,semantic_style,content_html,text_content,image_path,image_width,image_footer,image_description,image_row_id,content_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(bid,ch['project_id'],ch['tab_id'],cid,b.scene_id,i,block_type,semantic_style,safe_html,txt,image_path,image_width,image_footer,image_description,image_row_id,h,t,t))
         # Rehome anchors/tasks/links before deleting a merged paragraph. Scenes are
         # manuscript ranges, so deleting the final block of a Scene deletes the Scene
         # identity too instead of leaving a zero-block planning placeholder behind.
-        deleting=[oldrow for bid,oldrow in existing.items() if bid not in keep]
+        kept=set(keep)
+        deleting=[oldrow for bid,oldrow in existing.items() if bid not in kept]
         deleting_ids=[row['id'] for row in deleting]
         candidate_scene_ids=sorted({int(row['scene_id']) for row in deleting if row.get('scene_id') is not None})
         removed_scene_ids=[]
@@ -77,11 +110,15 @@ def save_blocks(cid:int,body:BlocksUpdate):
             manuscript_anchors.rehome_deleted_block_refs(con,oldrow,cid)
             con.execute("DELETE FROM manuscript_blocks WHERE id=?",(oldrow['id'],))
         for sid in removed_scene_ids: con.execute("DELETE FROM scenes WHERE id=?",(sid,))
-        manuscript_anchors.repair_stale_annotations(con,cid); manuscript_anchors.repair_stale_bookmark(con,cid); manuscript_images._normalize_image_rows(con,cid,t)
+        if annotated:
+            manuscript_anchors.repair_stale_annotations(con,cid)
+        manuscript_anchors.repair_stale_bookmark(con,cid)
+        if con.execute("SELECT 1 FROM manuscript_blocks WHERE chapter_id=? AND image_row_id!='' LIMIT 1", (cid,)).fetchone():
+            manuscript_images._normalize_image_rows(con,cid,t)
         con.execute("UPDATE chapters SET updated_at=? WHERE id=?",(t,cid)); con.execute("UPDATE projects SET updated_at=? WHERE id=?",(t,ch['project_id']))
         revision=storage_values.chapter_revision(con,cid)
     _maybe_external_backup('manuscript_save')
-    return {"ok":True,"ids":keep,"revision":revision}
+    return {"ok":True,"ids":keep,"revision":revision,"plain_edit":plain_edit}
 
 @router.post("/api/chapters/{cid}/dissolve")
 def dissolve_chapter_boundary(cid:int,title_style:Optional[str]=None):

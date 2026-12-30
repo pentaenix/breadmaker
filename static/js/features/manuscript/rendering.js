@@ -26,10 +26,10 @@ function makeBlockWrap(block, chapterId=null){
   if(block.block_type==='image'){
     wrap.contentEditable='false';wrap.classList.add('manuscript-image-wrap');wrap.dataset.imagePath=block.image_path||'';wrap.dataset.imageWidth=String(Math.max(5,Math.min(100,Number(block.image_width)||100)));wrap.dataset.imageFooter=block.image_footer||'';wrap.dataset.imageDescription=block.image_description||'';wrap.dataset.imageRowId=block.image_row_id||'';
     const figure=document.createElement('figure');figure.className='manuscript-image-figure';figure.draggable=true;figure.tabIndex=0;figure.setAttribute('role','group');figure.setAttribute('aria-label',i18nText('manuscript.image_selected'));
-    const img=document.createElement('img');img.className='manuscript-image';img.src=projectAssetDisplayUrl(block.image_path);img.alt=wrap.dataset.imageDescription;img.draggable=false;img.style.width=wrap.dataset.imageRowId?'100%':`${wrap.dataset.imageWidth}%`;figure.appendChild(img);
-    const caption=document.createElement('figcaption');caption.className='manuscript-image-footer';caption.textContent=wrap.dataset.imageFooter;figure.appendChild(caption);wrap.appendChild(figure);bindManuscriptImageWrap(wrap);bindManuscriptImageDropTarget(wrap);return wrap;
+    const img=document.createElement('img');img.className='manuscript-image';img.src=projectAssetDisplayUrl(block.image_path);img.alt=wrap.dataset.imageDescription;img.draggable=false;img.decoding='async';img.style.width=wrap.dataset.imageRowId?'100%':`${wrap.dataset.imageWidth}%`;figure.appendChild(img);
+    const caption=document.createElement('figcaption');caption.className='manuscript-image-footer';caption.textContent=wrap.dataset.imageFooter;figure.appendChild(caption);wrap.appendChild(figure);bindManuscriptImageWrap(wrap);return wrap;
   }
-  const prose=document.createElement('div');prose.className='manuscript-block';prose.dataset.testid='manuscript-block';prose.dataset.semanticStyle=block.semantic_style||'body';prose.innerHTML=block.content_html||escapeHtml(block.text_content||'');wrap.appendChild(prose);bindManuscriptImageDropTarget(wrap);return wrap;
+  const prose=document.createElement('div');prose.className='manuscript-block';prose.dataset.testid='manuscript-block';prose.dataset.semanticStyle=block.semantic_style||'body';const text=block.text_content||'',html=block.content_html||escapeHtml(text);if(!/[\r\u0000]/.test(text)&&html===escapeHtml(text))prose.textContent=text;else prose.innerHTML=html;wrap.appendChild(prose);return wrap;
 }
 
 function outlineStyleLevel(style){const match=/^heading([2-4])$/.exec(String(style||''));return match?+match[1]:0}
@@ -60,14 +60,14 @@ function revealOutlineTarget(wrap){
   if(changed){renderChapterTree();persistManuscriptOutlineState()}
 }
 
-function appendSceneGhost(container,block,chapterId,previousScene,{book=false}={}){
-  if(!sceneMarkersVisible()||!block.scene_id||entityId(block.scene_id)===entityId(previousScene))return;
-  const scene=sceneById(block.scene_id); if(!scene)return;
+function appendSceneGhost(container,block,chapterId,previousScene,{book=false,sceneIndex=null,showScenes=sceneMarkersVisible()}={}){
+  if(!showScenes||!block.scene_id||entityId(block.scene_id)===entityId(previousScene))return;
+  const scene=sceneIndex?sceneIndex.get(entityId(block.scene_id)):sceneById(block.scene_id); if(!scene)return;
   if(book&&String(scene.first_block_id||'')!==String(block.id))return;
   const ghost=document.createElement('div');ghost.className='ghost-scene-title';ghost.contentEditable='false';ghost.dataset.sceneId=scene.id;const continued=!book&&entityId(scene.first_chapter_id)!==entityId(chapterId);ghost.classList.toggle('continued',continued);ghost.innerHTML=`<span>${escapeHtml(scene.title)}${continued?` · ${i18nSource('continued')}`:''}</span>`;addSceneBookmarkToHeading(ghost,scene.id);if(continued&&!bookmarkShowsOnScene(scene.id))ghost.title='{{i18n:dynamic.html.attr.title.3849ee66}}';ghost.ondblclick=e=>{if(e.target.closest('.inline-bookmark-button'))return;selectScene(scene.id)};ghost.oncontextmenu=e=>{if(e.target.closest('.inline-bookmark-button'))return;e.preventDefault();openSceneMenu(e,scene.id)};container.appendChild(ghost);
 }
-function appendSceneEndGhost(container,block){
-  if(!sceneMarkersVisible()||!block?.scene_id)return;const scene=sceneById(block.scene_id);if(!scene||String(scene.last_block_id)!==String(block.id))return;
+function appendSceneEndGhost(container,block,{sceneIndex=null,showScenes=sceneMarkersVisible()}={}){
+  if(!showScenes||!block?.scene_id)return;const scene=sceneIndex?sceneIndex.get(entityId(block.scene_id)):sceneById(block.scene_id);if(!scene||String(scene.last_block_id)!==String(block.id))return;
   const ghost=document.createElement('div');ghost.className='ghost-scene-end';ghost.contentEditable='false';ghost.dataset.sceneId=scene.id;ghost.innerHTML=`<span>${escapeHtml(i18nText('scene.end_label',{title:scene.title}))}</span>`;ghost.title=i18nText('scene.end_tooltip',{title:scene.title});ghost.ondblclick=()=>configureScene(scene.id);ghost.oncontextmenu=e=>{e.preventDefault();openSceneMenu(e,scene.id)};container.appendChild(ghost);
 }
 
@@ -77,10 +77,13 @@ function visibleCommentThreadGroups(){
   return groups;
 }
 function renderBlockAnnotations(wrap,blockId,map,noteGroups){
-  const annotations=map.get(blockId)||[],highlights=annotations.filter(a=>a.annotation_type==='highlight'&&a.label_id&&a.label_color);
-  renderMarkupGutterSwatches(wrap,blockId,highlights);
+  const annotations=map.get(blockId);
+  if(annotations?.length){
+    const highlights=annotations.filter(a=>a.annotation_type==='highlight'&&a.label_id&&a.label_color);
+    renderMarkupGutterSwatches(wrap,blockId,highlights);
+  }
   renderBookmarkMarker(wrap,blockId);
-  renderNoteGutterMarker(wrap,blockId,annotations,noteGroups);
+  if(annotations?.length)renderNoteGutterMarker(wrap,blockId,annotations,noteGroups);
 }
 
 let markupHoverTimer=null,markupHoverSourceKey=null;
@@ -181,14 +184,29 @@ function retainBookDOM(){
   if(!active||state.dirty||state.saveInFlight||state.bookCache.get(active.documentId)!==active.data)return;
   const editor=$('#editor'),fragment=document.createDocumentFragment();
   const viewport=captureManuscriptViewport(),selection=state.bookDOMSelection||bookDOMSelection();state.bookDOMSelection=null;
-  const words=$('#wordCount').textContent;
-  while(editor.firstChild)fragment.appendChild(editor.firstChild);state.bookDOMCache={...active,fragment,viewport,selection,words};
+  while(editor.firstChild)fragment.appendChild(editor.firstChild);state.bookDOMCache={...active,fragment,viewport,selection};
 }
 function restoreBookDOM(cache){
   const editor=$('#editor');editor.replaceChildren(cache.fragment);clearSearchPaint();
-  $('#wordCount').textContent=cache.words;
+  countWords();
   if(cache.selection){try{const node=path=>path.reduce((parent,index)=>parent.childNodes[index],editor);getSelection().setBaseAndExtent(node(cache.selection.anchor),cache.selection.anchorOffset,node(cache.selection.focus),cache.selection.focusOffset)}catch{}}
   restoreManuscriptViewport(cache.viewport);applyOutlineVisibility();paintMarkerHighlights();scheduleCommentRailLayout();scheduleManuscriptReviewAnnotations();
+}
+// Give the browser bounded layout units while keeping one native editing host.
+// Structural rows stay at the top level. A run never spans two chapters.
+function bookParagraphAppender(fragment,grouped,chapterId){
+  let group=null;
+  return wrap=>{
+    if(!grouped||wrap.dataset.type!=='paragraph'){fragment.appendChild(wrap);return}
+    // A scene marker or image closes the previous run, even within a chapter.
+    if(!group||group!==fragment.lastChild||group.childElementCount>=80){
+      group=document.createElement('div');
+      group.className='manuscript-paragraph-group';
+      group.dataset.groupChapter=chapterId;
+      fragment.appendChild(group);
+    }
+    group.appendChild(wrap);
+  };
 }
 function renderBookEditor({reuse=false}={}){
   const key={data:state.bookData,project:currentProjectIdentity(),actor:currentUserIdentity(),documentId:entityId(state.activeDocumentId),epoch:state.manuscriptReadEpoch||0,presentation:JSON.stringify([state.bookmark,manuscriptTabPrefs(),state.bookData?.annotations,document.documentElement.lang])};
@@ -199,13 +217,30 @@ function renderBookEditor({reuse=false}={}){
   state.bookDOMCache=null;
   clearSearchPaint();const editor=$('#editor');editor.innerHTML='';$('#chapterTitle').classList.add('hidden');$('#chapterTitleBookmark')?.classList.add('hidden');const map=annotationMap(),noteGroups=visibleNoteThreadGroups(),byChapter=new Map(),fragment=document.createDocumentFragment();
   for(const block of state.bookData?.blocks||[]){if(!byChapter.has(entityId(block.chapter_id)))byChapter.set(entityId(block.chapter_id),[]);byChapter.get(entityId(block.chapter_id)).push(block)}
+  const sceneOptions={book:true,sceneIndex:new Map(state.scenes.map(scene=>[entityId(scene.id),scene])),showScenes:sceneMarkersVisible()};
+  const grouped=state.bookData.blocks.length>=1000&&CSS.supports('content-visibility','auto');
+  const wordCounts=new Map();
   for(const ch of state.bookData?.chapters||[]){
     if(chapterMarkersVisible()&&!ch.is_implicit)fragment.appendChild(makeInlineChapterHeading(ch,{allowBoundaryDelete:true,noteGroups}));
     let previousScene=null;const blocks=byChapter.get(entityId(ch.id))||[];
-    if(!blocks.length)fragment.appendChild(makeBlockWrap({id:newTempId(),block_type:'paragraph',semantic_style:'body',content_html:'',text_content:''},ch.id));
-    for(const block of blocks){appendSceneGhost(fragment,block,ch.id,previousScene,{book:true});const wrap=makeBlockWrap(block,ch.id);fragment.appendChild(wrap);renderBlockAnnotations(wrap,block.id,map,noteGroups);appendSceneEndGhost(fragment,block);previousScene=block.scene_id||null;}
+    const append=bookParagraphAppender(fragment,grouped,ch.id);
+    const tally={words:0,scenes:new Set()};
+    wordCounts.set(entityId(ch.id),tally);
+    if(!blocks.length)append(makeBlockWrap({id:newTempId(),block_type:'paragraph',semantic_style:'body',content_html:'',text_content:''},ch.id));
+    for(const block of blocks){
+      appendSceneGhost(fragment,block,ch.id,previousScene,sceneOptions);
+      const wrap=makeBlockWrap(block,ch.id);
+      append(wrap);
+      tallyManuscriptBlock(tally,block.block_type==='image'?'':wrap.firstElementChild.textContent,wrap.dataset.sceneId);
+      renderBlockAnnotations(wrap,block.id,map,noteGroups);
+      appendSceneEndGhost(fragment,block,sceneOptions);
+      previousScene=block.scene_id||null;
+    }
   }
-  editor.appendChild(fragment);layoutManuscriptImageRows(editor);applyOutlineVisibility();countWords();paintMarkerHighlights();scheduleCommentRailLayout();scheduleManuscriptReviewAnnotations();state.bookDOMActive=key;return false;
+  if(grouped)for(const run of fragment.querySelectorAll('.manuscript-paragraph-group')){
+    run.style.setProperty('--group-estimate',(run.childElementCount*2.2)+'em');
+  }
+  editor.appendChild(fragment);layoutManuscriptImageRows(editor);applyOutlineVisibility();countWords(wordCounts);paintMarkerHighlights();scheduleCommentRailLayout();scheduleManuscriptReviewAnnotations();state.bookDOMActive=key;return false;
 }
 
 function renderSceneEditor(){
@@ -250,16 +285,17 @@ async function loadSceneData(id){
   }
   return api(`/api/scenes/${id}/manuscript`);
 }
+// Rebuild the normal document shape before revision checks, rendering or editing.
 async function loadBookData(tabId,{preview=null,force=false,validated=false}={}){
   const id=entityId(tabId),project=runtimeSupports('hosted_persistence')?currentProjectIdentity():'',editGeneration=state.editGeneration,readEpoch=state.manuscriptReadEpoch||0,actor=typeof currentUserIdentity==='function'?currentUserIdentity():'';
   function remember(data){
     state.bookCache.delete(id);state.bookCache.set(id,data);
-    // Keep the existing two-large-book ceiling, but do not let tiny auxiliary
-    // tabs evict a novel. Small snapshots have both row and serialized-size
+    // Retain only one large local book (two hosted), while allowing small
+    // auxiliary tabs to remain cached. Small snapshots have both row and serialized-size
     // limits; authorization is still revalidated on every cache hit below.
     const small=book=>book.blocks?.length<=256&&JSON.stringify(book).length<=262144;
     let large=0;const evict=[];
-    for(const [key,book] of [...state.bookCache].reverse())if(!small(book)&&++large>2)evict.push(key);
+    for(const [key,book] of [...state.bookCache].reverse())if(!small(book)&&++large>(runtimeSupports('hosted_persistence')?2:1))evict.push(key);
     for(const key of evict)state.bookCache.delete(key);
     while(state.bookCache.size>8)state.bookCache.delete(state.bookCache.keys().next().value);
     return data;
@@ -272,7 +308,12 @@ async function loadBookData(tabId,{preview=null,force=false,validated=false}={})
     active();if(updated===null)return remember(cached);
     if(!state.hostedChapterFirst)return remember(updated);
   }
-  if(!state.hostedChapterFirst){const data=await api(`/api/book?tab_id=${id}`);if(runtimeSupports('hosted_persistence'))active();for(const cid of data.cache_refresh_chapters||[])queueHostedReadCache(cid,data.project?.generation);return remember(data)}
+  if(!state.hostedChapterFirst){
+    const data=await api(`/api/book?tab_id=${id}`);
+    if(runtimeSupports('hosted_persistence'))active();
+    for(const cid of data.cache_refresh_chapters||[])queueHostedReadCache(cid,data.project?.generation);
+    return remember(data);
+  }
   // Small imported tabs also have verified bundles. The server retains all
   // capacity, byte and integrity limits and falls back to paged reads.
   const bundled=true;
@@ -355,7 +396,7 @@ async function loadChapterData(id,{manifest=null}={}){
     }
   }
   const options=cached?.read_tag?{headers:{'If-None-Match':cached.read_tag},acceptNotModified:true}:undefined;
-  const reply=await api(state.hostedChapterFirst?`${path}?block_offset=0&adaptive=true`:path,options);
+  const reply=await api(state.hostedChapterFirst?`${path}?block_offset=0&adaptive=true&bundled=true`:path,options);
   const data=reply===null?cached:reply;let offset=reply===null?null:data.next_block_offset;
   while(offset!==null&&offset!==undefined){
     const page=await api(`${path}?block_offset=${offset}&adaptive=true`);
@@ -376,6 +417,8 @@ let fullTextLoading=false,fullTextSettled=Promise.resolve();
 let activeFullTextPreview=null;
 function clearManuscriptReadCache(){
   state.manuscriptReadEpoch=(state.manuscriptReadEpoch||0)+1;state.manuscriptSelectionRequest=(state.manuscriptSelectionRequest||0)+1;
+  viewportCandidateObserver?.disconnect();viewportCandidateEditor=null;viewportCandidates=null;
+  chapterSnapshotCache?.observer.disconnect();chapterSnapshotCache=null;
   state.bookCache.clear();state.chapterCache?.clear();state.chapterReadFlights?.clear();state.bookDOMActive=null;state.bookDOMCache=null;state.bookDOMSelection=null;activeFullTextPreview?.cancel();
   // An authority denial/logout cannot leave previously retained text editable.
   const pane=typeof document!=='undefined'?document.querySelector('#manuscriptPrimaryPane'):null;
@@ -415,10 +458,38 @@ async function openWholeBook(save=true,refreshSearch=true,{keepLoaded=false,forc
   try{const data=await loadBookData(documentId,{preview,force,validated});if(request!==state.manuscriptSelectionRequest||preview?.cancelled||preview?.detached||navigation!==workspaceNavigation||state.activeDocumentId!==documentId||state.viewMode!==selection||state.chapter?.id!==chapterId||state.scene?.id!==sceneId||(keepLoaded&&state.viewMode!=='book'))return;preview?.close();normalizeManuscriptNavMode();syncManuscriptViewControls();state.viewMode='book';state.bookData=data;for(const ch of data.chapters||[])state.chapterRevisions.set(entityId(ch.id),ch.revision||state.chapterRevisions.get(entityId(ch.id))||'');state.scene=null;state.sceneData=null;state.sceneGap=null;state.chapter=null;state.chapterData=null;resetDirtyState();setSaveState('Saved');renderDocuments();renderChapterTree();const reused=renderBookEditor({reuse:true});if(!reused)$('#documentScroller').scrollTop=0;if(refreshSearch)refreshFindForContext();syncCheckpointPanelContext();syncCheckpointComparisonContext();syncHistoryComparisonContext();scheduleCommentsWorkspaceSync();schedulePersistManuscriptLocation();
   }catch(error){if(!error.cancelled)throw error}finally{preview?.close();spinner?.remove();fullTextLoading=false;settle()}
 }
+let viewportCandidateEditor=null,viewportCandidateObserver=null,viewportCandidates=null;
+function bookViewportCandidates(editor,scroller){
+  if(viewportCandidateEditor!==editor){
+    viewportCandidateObserver?.disconnect();
+    viewportCandidateEditor=editor;viewportCandidates=null;
+    viewportCandidateObserver=new MutationObserver(()=>{viewportCandidates=null});
+    if(editor)viewportCandidateObserver.observe(editor,{childList:true});
+  }
+  if(viewportCandidateObserver.takeRecords().length)viewportCandidates=null;
+  if(!viewportCandidates)viewportCandidates=[...scroller.querySelectorAll('#editor > .manuscript-paragraph-group,#editor > .manuscript-block-wrap:not(.scene-gap-hidden),#editor > .manuscript-image-row,#editor > .book-chapter-heading')];
+  return viewportCandidates;
+}
 function captureManuscriptViewport(){
   const scroller=$('#documentScroller');if(!scroller)return null;
-  const viewport=scroller.getBoundingClientRect(),candidates=[...scroller.querySelectorAll('#editor > .manuscript-block-wrap,#editor > .manuscript-image-row > .manuscript-block-wrap,#editor > .book-chapter-heading')];
-  const anchor=candidates.find(el=>el.getBoundingClientRect().bottom>viewport.top+1)||null;let key=null;
+  const viewport=scroller.getBoundingClientRect();
+  const candidates=state.viewMode==='book'?bookViewportCandidates($('#editor'),scroller):[...scroller.querySelectorAll('#editor > .manuscript-block-wrap:not(.scene-gap-hidden),#editor > .manuscript-image-row,#editor > .book-chapter-heading')];
+  // Rows are in document order. A binary search avoids thousands of layout
+  // reads whenever the viewport location is saved near the end of a long book.
+  let low=0,high=candidates.length;
+  while(low<high){
+    const middle=(low+high)>>1;
+    if(candidates[middle].getBoundingClientRect().bottom>viewport.top+1)high=middle;
+    else low=middle+1;
+  }
+  let anchor=state.viewMode==='book'?candidates[low]||null:candidates.find(el=>el.getBoundingClientRect().bottom>viewport.top+1)||null;
+  if(anchor?.classList.contains('manuscript-paragraph-group')){
+    anchor=[...anchor.children].find(row=>row.getBoundingClientRect().bottom>viewport.top+1)||anchor.lastElementChild;
+  }
+  if(anchor?.classList.contains('manuscript-image-row')){
+    anchor=[...anchor.querySelectorAll('.manuscript-block-wrap')].find(el=>el.getBoundingClientRect().bottom>viewport.top+1)||anchor.querySelector('.manuscript-block-wrap');
+  }
+  let key=null;
   if(anchor?.classList.contains('manuscript-block-wrap'))key={kind:'block',id:String(anchor.dataset.blockId||'')};
   else if(anchor?.classList.contains('book-chapter-heading'))key={kind:'chapter',id:String(anchor.dataset.chapterId||'')};
   return {scrollTop:scroller.scrollTop,key,chapter_id:anchor?.dataset.chapterId||state.chapter?.id||null,offset:anchor?anchor.getBoundingClientRect().top-viewport.top:null};
@@ -509,14 +580,71 @@ async function reloadManuscriptView({fresh=true,keepLoaded=false}={}){
 }
 function scheduleCommentsWorkspaceSync(){if(!commentsPanelOpen())return;commentsWorkspace.dirty=true;queueMicrotask(()=>reloadCommentsWorkspace(commentsWorkspace.selectedId).catch(error=>console.warn('Notes refresh failed',error)))}
 
+function manuscriptParagraphText(prose){
+  // Chromium returns empty innerText while content-visibility skips the group.
+  if(!prose)return '';
+  if(!prose.closest('.manuscript-paragraph-group'))return prose.innerText;
+  return prose.childElementCount?manuscriptReviewBaseText(prose):prose.textContent;
+}
 function manuscriptProseForStorage(prose){
-  if(!prose)return{html:'',text:''};const clone=prose.cloneNode(true);clone.querySelectorAll('[data-manuscript-review-ghost]').forEach(node=>node.remove());clone.querySelectorAll('[data-manuscript-review-inline]').forEach(node=>{const parent=node.parentNode;if(!parent)return;while(node.firstChild)parent.insertBefore(node.firstChild,node);node.remove();parent.normalize()});return{html:clone.innerHTML,text:manuscriptReviewBaseText(clone)}
+  if(!prose)return{html:'',text:''};
+  if(!prose.childElementCount)return{html:prose.innerHTML,text:prose.textContent||''};
+  if(!prose.querySelector('[data-manuscript-review-ghost],[data-manuscript-review-inline]'))return{html:prose.innerHTML,text:manuscriptReviewBaseText(prose)};
+  const clone=prose.cloneNode(true);clone.querySelectorAll('[data-manuscript-review-ghost]').forEach(node=>node.remove());clone.querySelectorAll('[data-manuscript-review-inline]').forEach(node=>{const parent=node.parentNode;if(!parent)return;while(node.firstChild)parent.insertBefore(node.firstChild,node);node.remove();parent.normalize()});return{html:clone.innerHTML,text:manuscriptReviewBaseText(clone)}
 }
 function serializeWrap(wrap){
   const image=wrap.querySelector('.manuscript-image'),prose=wrap.querySelector('.manuscript-block'),clean=prose?manuscriptProseForStorage(prose):{html:'',text:''};
   return {id:wrap.dataset.blockId.startsWith('tmp_')?null:wrap.dataset.blockId,block_type:image?'image':'paragraph',semantic_style:wrap.dataset.style||prose?.dataset.semanticStyle||'body',content_html:clean.html,text_content:clean.text,image_path:image?(wrap.dataset.imagePath||image.getAttribute('src')||''):'',image_width:image?Math.max(5,Math.min(100,Number(wrap.dataset.imageWidth)||100)):100,image_footer:image?(wrap.dataset.imageFooter||''):'',image_description:image?(wrap.dataset.imageDescription||''):'',image_row_id:image?(wrap.dataset.imageRowId||''):'',scene_id:wrap.dataset.sceneId?entityId(wrap.dataset.sceneId):null};
 }
 function serializeSceneWrap(wrap){return {...serializeWrap(wrap),chapter_id:entityId(wrap.dataset.chapterId)}}
-function wrapsForChapter(chapterId){return $$('.manuscript-block-wrap').filter(w=>entityId(w.dataset.chapterId)===entityId(chapterId));}
-function localChapterSnapshot(chapterId){const wraps=wrapsForChapter(chapterId);if(!wraps.length)return null;return{id:chapterId,title:visibleChapterTitleText(chapterId),blocks:wraps.map(serializeWrap)}}
+function wrapsForChapter(chapterId){
+  return $$(`.manuscript-block-wrap[data-chapter-id="${CSS.escape(String(entityId(chapterId)))}"]`);
+}
+// Keep one long chapter's immutable block values. Native input, formatting,
+// image edits and temporary ID assignments all mutate the DOM. Drain records
+// synchronously as well, since a save can run before observer delivery.
+let chapterSnapshotCache=null;
+function invalidateChapterRows(records){
+  const cache=chapterSnapshotCache;
+  if(!cache)return;
+  for(const mutation of records){
+    const target=mutation.target;
+    const element=target.nodeType===Node.ELEMENT_NODE?target:target.parentElement;
+    const row=element?.closest('.manuscript-block-wrap');
+    const movedRows=mutation.type==='childList'&&[...mutation.addedNodes,...mutation.removedNodes]
+      .some(node=>node.nodeType===Node.ELEMENT_NODE&&
+        (node.matches('.manuscript-block-wrap')||node.querySelector('.manuscript-block-wrap')));
+    if(!row||!cache.index.has(row)||movedRows||mutation.attributeName==='data-chapter-id'){
+      cache.observer.disconnect();
+      chapterSnapshotCache=null;
+      return;
+    }
+    cache.changed.add(row);
+  }
+}
+function chapterRowsForStorage(chapterId){
+  const editor=$('#editor');
+  if(chapterSnapshotCache)invalidateChapterRows(chapterSnapshotCache.observer.takeRecords());
+  const cache=chapterSnapshotCache;
+  if(cache?.editor===editor&&cache.chapterId===chapterId){
+    for(const row of cache.changed)cache.blocks[cache.index.get(row)]=serializeWrap(row);
+    cache.changed.clear();
+    return {wraps:cache.wraps,blocks:cache.blocks.slice()};
+  }
+  cache?.observer.disconnect();
+  chapterSnapshotCache=null;
+  const wraps=wrapsForChapter(chapterId),blocks=wraps.map(serializeWrap);
+  if(editor&&wraps.length>=500&&wraps.every(row=>editor.contains(row))){
+    const observer=new MutationObserver(invalidateChapterRows);
+    observer.observe(editor,{subtree:true,childList:true,attributes:true,characterData:true});
+    const index=new Map(wraps.map((wrap,i)=>[wrap,i]));
+    chapterSnapshotCache={chapterId,editor,observer,wraps,index,blocks:blocks.slice(),changed:new Set()};
+  }
+  return {wraps,blocks};
+}
+function localChapterSnapshot(chapterId){
+  const {blocks}=chapterRowsForStorage(chapterId);
+  if(!blocks.length)return null;
+  return {id:chapterId,title:visibleChapterTitleText(chapterId),blocks};
+}
 function localSceneSnapshot(){if(state.viewMode!=='scene'||!state.scene)return null;return{id:state.scene.id,title:state.scene.title,blocks:$$('.manuscript-block-wrap').map(serializeSceneWrap)}}

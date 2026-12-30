@@ -801,6 +801,10 @@ class HostedDomainStore:
             return [dict(row.data) for row in tx.query_collection(path)
                     if row.data.get('chapter_id') in chapters]
         rows=self.documents.run_transaction(read)
+        return self._bounded_bundled_blocks(rows)
+
+    def _bounded_bundled_blocks(self, rows):
+        """Hydrate only complete, authorized sets of generation-pinned bundle rows."""
         if rows is None or len(rows)>10000:return None
         pointers={}
         for row in rows:
@@ -898,6 +902,7 @@ class HostedDomainStore:
         page_size: int | None = None,
         cache_refresh_chapters: set[str] | None = None,
         adaptive_page: bool = False,
+        bundle_chapter: bool = False,
         page_info: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         if logical_entity=='annotation' and self.encrypted_fields is None and self.encrypted_objects is None:
@@ -948,6 +953,16 @@ class HostedDomainStore:
         else:
             rows = self._authorized_collection_rows(model, collection_path, auth_ids, uid,
                                                    field=field, value=value)
+            # Reuse this single authorized, chapter-filtered metadata read.
+            # Normal, legacy, sealed, and continuation pages keep their limits.
+            if (bundle_chapter and adaptive_page and page_size and page_offset == 0
+                    and logical_entity == 'manuscript_block' and field == 'chapter_id' and value
+                    and self.encrypted_objects is None and self.encrypted_fields is None
+                    and page_info is not None and len(rows) > 512):
+                bundled = self._bounded_bundled_blocks(rows)
+                if bundled is not None:
+                    page_info.update(block_count=len(rows), next_block_offset=None, bundled=True)
+                    return sorted(bundled, key=key)
             if page_size is not None:
                 rows=window(rows)
             if self.encrypted_objects is not None and logical_entity == "manuscript_block":

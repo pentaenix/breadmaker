@@ -87,7 +87,7 @@ function syncManuscriptImageRowWidth(row,width){if(!row)return;width=Math.max(5,
 function selectManuscriptImageRow(row,{openPanel=true}={}){if(!row?.classList.contains('manuscript-image-row'))return;$$('.manuscript-image-wrap.image-selected').forEach(item=>item.classList.remove('image-selected'));$$('.manuscript-image-row.image-row-selected').forEach(item=>item.classList.remove('image-row-selected'));row.classList.add('image-row-selected');state.selectedManuscriptImageId=null;state.selectedManuscriptImageRowId=row.dataset.imageRowId;try{getSelection()?.removeAllRanges()}catch{}hideSelectionToolbar();if(openPanel){const panel=$('#manuscriptImagePanel'),button=$('#manuscriptImageBtn');closeCheckpointPanel();closeCutsPanel();closeCommentsPanel();closeMarkupPanel();closeManuscriptReviewsPanel();panel?.classList.remove('hidden');button?.classList.add('active');button?.setAttribute('aria-pressed','true')}renderManuscriptImageInspector()}
 function bindManuscriptImageRow(row){if(!row||row.dataset.rowBound==='1')return;row.dataset.rowBound='1';row.tabIndex=0;row.setAttribute('role','group');row.setAttribute('aria-label','Image row');row.addEventListener('pointerdown',event=>{if(event.target.closest('.manuscript-image-figure'))return;event.stopPropagation();selectManuscriptImageRow(row)});row.addEventListener('focus',()=>selectManuscriptImageRow(row));}
 function layoutManuscriptImageRows(editor=$('#editor')){
-  if(!editor)return;
+  if(!editor||!editor.querySelector('.manuscript-image-wrap[data-image-row-id]:not([data-image-row-id=""]),:scope > .manuscript-image-row'))return;
   for(const row of [...editor.querySelectorAll(':scope > .manuscript-image-row')]){for(const wrap of [...row.children])row.before(wrap);row.remove()}
   const children=[...editor.children];let index=0;
   while(index<children.length){const first=children[index],rid=first?.classList?.contains('manuscript-image-wrap')?String(first.dataset.imageRowId||''):'';if(!rid){index+=1;continue}const group=[];let j=index;while(j<children.length&&children[j]?.classList?.contains('manuscript-image-wrap')&&String(children[j].dataset.imageRowId||'')===rid){group.push(children[j]);j+=1}if(group.length<2){for(const wrap of group)wrap.dataset.imageRowId='';index=j;continue}const row=document.createElement('div');row.className='manuscript-image-row';row.dataset.imageRowId=rid;const width=Math.max(5,Math.min(100,Number(group[0].dataset.imageWidth)||100));row.dataset.imageWidth=String(width);row.style.width=`${width}%`;group[0].before(row);for(const wrap of group){row.appendChild(wrap);const img=wrap.querySelector('.manuscript-image');if(img)img.style.width='100%'}bindManuscriptImageRow(row);index=j}
@@ -153,10 +153,49 @@ async function applyManuscriptImageDrop(movingId,file,anchor,contextWrap=null){
     }else await addManuscriptImageFile(file,anchor);
   }catch(error){toast(error.message||i18nText('manuscript.image_move_failed'),5000)}
 }
-function bindManuscriptImageDropTarget(wrap){wrap.ondragover=event=>{const moving=event.dataTransfer?.types?.includes?.('application/x-breadmaker-manuscript-image'),hasFile=manuscriptTransferHasImage(event.dataTransfer);if(!moving&&!hasFile)return;const movingId=event.dataTransfer?.getData('application/x-breadmaker-manuscript-image')||(moving?String(state.selectedManuscriptImageId||''):'');event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect=moving?'move':'copy';const anchor=manuscriptImageDropAnchor(event,wrap,movingId);showManuscriptImageDropIndicator(event,wrap,anchor)};wrap.ondragleave=event=>{if(event.relatedTarget&&wrap.contains(event.relatedTarget))return;hideManuscriptImageDropIndicator()};wrap.ondrop=async event=>{const movingId=event.dataTransfer?.getData('application/x-breadmaker-manuscript-image'),file=manuscriptImageFileFromTransfer(event.dataTransfer);if(!movingId&&!file)return;event.preventDefault();event.stopPropagation();const anchor=manuscriptImageDropAnchor(event,wrap,movingId||'');hideManuscriptImageDropIndicator();await applyManuscriptImageDrop(movingId,file,anchor,wrap)}}
-function manuscriptImageEndAnchor(){const wraps=$$('#editor > .manuscript-block-wrap,#editor > .manuscript-image-row > .manuscript-block-wrap').filter(row=>!row.classList.contains('scene-gap-hidden'));const wrap=wraps.at(-1);return wrap?{target_block_id:wrap.dataset.blockId,target_wrap:wrap,placement:'after',offset:0}:null}
+function manuscriptImageDragOver(event,wrap){
+  const moving=event.dataTransfer?.types?.includes?.('application/x-breadmaker-manuscript-image'),hasFile=manuscriptTransferHasImage(event.dataTransfer);if(!moving&&!hasFile)return;
+  const movingId=event.dataTransfer?.getData('application/x-breadmaker-manuscript-image')||(moving?String(state.selectedManuscriptImageId||''):'');event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect=moving?'move':'copy';
+  const anchor=manuscriptImageDropAnchor(event,wrap,movingId);showManuscriptImageDropIndicator(event,wrap,anchor)
+}
+function manuscriptImageDragLeave(event,wrap){if(event.relatedTarget&&wrap.contains(event.relatedTarget))return;hideManuscriptImageDropIndicator()}
+async function manuscriptImageDrop(event,wrap){
+  const movingId=event.dataTransfer?.getData('application/x-breadmaker-manuscript-image'),file=manuscriptImageFileFromTransfer(event.dataTransfer);if(!movingId&&!file)return;
+  event.preventDefault();event.stopPropagation();const anchor=manuscriptImageDropAnchor(event,wrap,movingId||'');hideManuscriptImageDropIndicator();await applyManuscriptImageDrop(movingId,file,anchor,wrap)
+}
+function manuscriptImageEndAnchor(){const wraps=$$('#editor .manuscript-block-wrap').filter(row=>!row.classList.contains('scene-gap-hidden'));const wrap=wraps.at(-1);return wrap?{target_block_id:wrap.dataset.blockId,target_wrap:wrap,placement:'after',offset:0}:null}
 function showManuscriptImageEndDropIndicator(anchor){hideManuscriptImageDropIndicator();if(!anchor?.target_wrap)return;const editor=$('#editor'),editorRect=editor?.getBoundingClientRect(),targetRect=anchor.target_wrap.getBoundingClientRect(),line=document.createElement('div');line.className='manuscript-image-drop-indicator manuscript-image-end-drop-indicator';line.style.left=`${Math.round(editorRect?.left??targetRect.left)}px`;line.style.width=`${Math.max(20,Math.round(editorRect?.width??targetRect.width))}px`;line.style.top=`${Math.round(targetRect.bottom+3)}px`;document.body.appendChild(line);manuscriptImageDropIndicator=line}
-function wireManuscriptImageEndDropTarget(){const paper=$('#manuscriptPaper');if(!paper||paper.dataset.imageEndDropBound==='1')return;paper.dataset.imageEndDropBound='1';paper.addEventListener('dragover',event=>{if(event.target.closest?.('.manuscript-block-wrap'))return;const moving=event.dataTransfer?.types?.includes?.('application/x-breadmaker-manuscript-image'),hasFile=manuscriptTransferHasImage(event.dataTransfer),anchor=manuscriptImageEndAnchor();if((!moving&&!hasFile)||!anchor)return;const rect=anchor.target_wrap.getBoundingClientRect();if(event.clientY<rect.bottom)return;event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect=moving?'move':'copy';showManuscriptImageEndDropIndicator(anchor)});paper.addEventListener('dragleave',event=>{if(event.relatedTarget&&paper.contains(event.relatedTarget))return;hideManuscriptImageDropIndicator()});paper.addEventListener('drop',async event=>{if(event.target.closest?.('.manuscript-block-wrap'))return;const movingId=event.dataTransfer?.getData('application/x-breadmaker-manuscript-image'),file=manuscriptImageFileFromTransfer(event.dataTransfer),anchor=manuscriptImageEndAnchor();if((!movingId&&!file)||!anchor)return;const rect=anchor.target_wrap.getBoundingClientRect();if(event.clientY<rect.bottom)return;event.preventDefault();event.stopPropagation();hideManuscriptImageDropIndicator();await applyManuscriptImageDrop(movingId,file,anchor,anchor.target_wrap)})}
+function wireManuscriptImageEndDropTarget(){
+  const paper=$('#manuscriptPaper');if(!paper||paper.dataset.imageEndDropBound==='1')return;
+  paper.dataset.imageEndDropBound='1';
+  // A single delegate covers every existing and newly inserted block, including
+  // the members of image rows, without adding listeners to thousands of paragraphs.
+  paper.addEventListener('dragover',event=>{
+    const wrap=event.target.closest?.('.manuscript-block-wrap');
+    if(wrap){manuscriptImageDragOver(event,wrap);return}
+    const moving=event.dataTransfer?.types?.includes?.('application/x-breadmaker-manuscript-image'),hasFile=manuscriptTransferHasImage(event.dataTransfer);
+    if(!moving&&!hasFile)return;
+    const anchor=manuscriptImageEndAnchor();if(!anchor)return;
+    const rect=anchor.target_wrap.getBoundingClientRect();if(event.clientY<rect.bottom)return;
+    event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect=moving?'move':'copy';
+    showManuscriptImageEndDropIndicator(anchor)
+  });
+  paper.addEventListener('dragleave',event=>{
+    const wrap=event.target.closest?.('.manuscript-block-wrap');
+    if(wrap)manuscriptImageDragLeave(event,wrap);
+    else if(!event.relatedTarget||!paper.contains(event.relatedTarget))hideManuscriptImageDropIndicator()
+  });
+  paper.addEventListener('drop',async event=>{
+    const wrap=event.target.closest?.('.manuscript-block-wrap');
+    if(wrap){await manuscriptImageDrop(event,wrap);return}
+    const movingId=event.dataTransfer?.getData('application/x-breadmaker-manuscript-image'),file=manuscriptImageFileFromTransfer(event.dataTransfer);
+    if(!movingId&&!file)return;
+    const anchor=manuscriptImageEndAnchor();if(!anchor)return;
+    const rect=anchor.target_wrap.getBoundingClientRect();if(event.clientY<rect.bottom)return;
+    event.preventDefault();event.stopPropagation();hideManuscriptImageDropIndicator();
+    await applyManuscriptImageDrop(movingId,file,anchor,anchor.target_wrap)
+  })
+}
 wireManuscriptImageEndDropTarget();
 function manuscriptImageAnchorFromRange(range){try{if(!range?.collapsed||!range.startContainer?.isConnected)return null;const node=range.startContainer.nodeType===Node.ELEMENT_NODE?range.startContainer:range.startContainer.parentElement,prose=node?.closest?.('.manuscript-block');if(!prose||!$('#editor')?.contains(prose))return null;const wrap=prose.closest('.manuscript-block-wrap');return{target_block_id:wrap.dataset.blockId,target_wrap:wrap,placement:'at_offset',offset:offsetIn(prose,range.startContainer,range.startOffset)}}catch{return null}}
 function manuscriptImageInsertAnchor(){

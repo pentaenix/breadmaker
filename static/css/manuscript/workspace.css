@@ -1045,4 +1045,17 @@ body.split-resizing,body.split-resizing *{cursor:col-resize!important;user-selec
 .book-nav.collapsed .scene-gap-row:has(.scene-gap-bookmark-icon)>.scene-gap-dashes{width:16px}
 .reference-manager-context{margin:0 0 10px}.reference-manager-row{cursor:pointer}.reference-manager-row:hover:not(.is-missing),.reference-manager-row:focus-visible:not(.is-missing){background:var(--accent-soft);outline:none}.reference-manager-row.is-missing{cursor:default}.reference-manager-row>span{min-width:0}.reference-manager-row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.reference-manager-actions{display:flex;align-items:center;gap:5px}.reference-manager-missing{font-size:12px}.reference-manager-add{margin-top:9px}
 
-
+/* Keep offscreen prose searchable and selectable. Let gutter controls paint
+   outside the group, and let print lay out the complete document. */
+@media screen {
+  .manuscript-paragraph-group {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--group-estimate);
+    overflow-clip-margin: 100px;
+  }
+  .manuscript-range-edit > .manuscript-paragraph-group,
+  .manuscript-paragraph-group:has(.markup-gutter, .note-gutter-marker, .inline-bookmark-button) {
+    content-visibility: visible;
+  }
+  .manuscript-paragraph-group:empty { display: none; }
+}

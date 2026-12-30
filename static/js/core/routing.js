@@ -20,6 +20,7 @@ function openWorkspaceProject(projectId,{replace=false,view='manuscript'}={}){
   const pid=String(projectId||'').toLowerCase();
   if(!/^[0-9a-f]{32}$/.test(pid))throw new Error('PROJECT_ROUTE_ID_INVALID');
   const path=hostedProjectRoute(pid,view);
+  if(pid!==currentProjectIdentity()&&!state.dirty&&!state.saveInFlight)clearManuscriptReadCache();
   location[replace?'replace':'assign'](path);
 }
 function syncViewRoute(view,{replace=false}={}){
@@ -39,7 +40,7 @@ function setView(view,{historyMode='push'}={}) {
   target.classList.add('active');
   $$('.main-tab').forEach(tab => tab.classList.toggle('active', tab.dataset.view === view));
   if(historyMode!=='none')syncViewRoute(view,{replace:historyMode==='replace'});
-  if (view === 'canvas') { drawEdges(); applyPendingCanvasViewport(); }
+  if (view === 'canvas') { renderCanvasRail(); drawEdges(); applyPendingCanvasViewport(); }
   if (view === 'maps') renderMapsWorkspace().catch(error=>reportViewRenderError('maps',error));
   if (view === 'tasks') Promise.resolve(loadTasks()).catch(error=>reportViewRenderError('tasks',error));
   if (view === 'reviews') renderReviews();
@@ -58,6 +59,7 @@ async function hydratePrimaryWorkspace(view){
     return;
   }
   if(view==='manuscript'&&!state.manuscriptWorkspaceHydrated){
+    renderDocuments();renderChapterTree();applyOutlineVisibility();syncBookmarkToolbar();renderMarkers();
     if(state.hostedChapterFirst){
       // A cold legacy book can mean thousands of object reads. Open a complete,
       // editable chapter, never a partial book that could later overwrite text.
