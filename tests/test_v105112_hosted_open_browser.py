@@ -53,3 +53,19 @@ def test_compressed_manuscript_preserves_paragraphs_and_revisions(tmp_path):
         for read in result:
             assert read['encoding'] == 'gzip' and read['smaller'] and read['private']
             assert read['original'] == read['current']
+
+
+def test_editor_and_catalog_compression_preserves_no_store_and_content(tmp_path):
+    with hosted_browser(tmp_path) as (base, page):
+        catalogs = page.request.get(base + '/api/locales').json()['locales']
+        assert len(catalogs) >= 7
+        for path in ['/'] + ['/locales/' + item['code'] + '.json' for item in catalogs]:
+            compressed = page.request.get(base + path, headers={'Accept-Encoding': 'gzip'})
+            identity = page.request.get(base + path, headers={'Accept-Encoding': 'gzip;q=0, identity'})
+            assert compressed.ok and identity.ok
+            assert compressed.headers['content-encoding'] == 'gzip'
+            assert 'content-encoding' not in identity.headers
+            assert 'no-store' in compressed.headers['cache-control']
+            assert 'no-store' in identity.headers['cache-control']
+            assert compressed.body() == identity.body()
+            assert int(compressed.headers['content-length']) < len(identity.body())

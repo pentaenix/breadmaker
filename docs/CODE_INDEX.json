@@ -8913,7 +8913,7 @@
     },
     {
       "file": "src/hosted/http_api.py",
-      "lines": 1153,
+      "lines": 1156,
       "symbols": [
         {
           "name": "_projects",
@@ -8993,577 +8993,577 @@
         {
           "name": "hosted_auth_session",
           "kind": "function",
-          "line": 306
+          "line": 309
         },
         {
           "name": "hosted_auth_logout",
           "kind": "function",
-          "line": 317
+          "line": 320
         },
         {
           "name": "hosted_editor_lease",
           "kind": "function",
-          "line": 326
+          "line": 329
         },
         {
           "name": "hosted_editor_lease_release",
           "kind": "function",
-          "line": 333
+          "line": 336
         },
         {
           "name": "hosted_workspace",
           "kind": "function",
-          "line": 338
+          "line": 341
         },
         {
           "name": "hosted_identity_current",
           "kind": "function",
-          "line": 357
+          "line": 360
         },
         {
           "name": "hosted_profile",
           "kind": "function",
-          "line": 360
+          "line": 363
         },
         {
           "name": "hosted_profiles",
           "kind": "function",
-          "line": 363
+          "line": 366
         },
         {
           "name": "hosted_profile_update",
           "kind": "async_function",
-          "line": 366
+          "line": 369
         },
         {
           "name": "hosted_avatar",
           "kind": "function",
-          "line": 370
+          "line": 373
         },
         {
           "name": "hosted_avatar_save",
           "kind": "async_function",
-          "line": 377
+          "line": 380
         },
         {
           "name": "hosted_avatar_delete",
           "kind": "function",
-          "line": 381
+          "line": 384
         },
         {
           "name": "hosted_project_create",
           "kind": "async_function",
-          "line": 385
+          "line": 388
         },
         {
           "name": "hosted_project_activate",
           "kind": "function",
-          "line": 393
+          "line": 396
         },
         {
           "name": "hosted_project_rename",
           "kind": "async_function",
-          "line": 401
+          "line": 404
         },
         {
           "name": "hosted_project_delete",
           "kind": "function",
-          "line": 407
+          "line": 410
         },
         {
           "name": "hosted_project_members",
           "kind": "function",
-          "line": 412
+          "line": 415
         },
         {
           "name": "hosted_project_add_member",
           "kind": "async_function",
-          "line": 417
+          "line": 420
         },
         {
           "name": "hosted_project_remove_member",
           "kind": "function",
-          "line": 423
+          "line": 426
         },
         {
           "name": "hosted_restore_project",
           "kind": "function",
-          "line": 428
+          "line": 431
         },
         {
           "name": "hosted_project_export",
           "kind": "function",
-          "line": 433
+          "line": 436
         },
         {
           "name": "_package_import_call",
           "kind": "async_function",
-          "line": 439
+          "line": 442
         },
         {
           "name": "hosted_project_import",
           "kind": "async_function",
-          "line": 452
+          "line": 455
         },
         {
           "name": "hosted_package_import_status",
           "kind": "async_function",
-          "line": 476
+          "line": 479
         },
         {
           "name": "hosted_package_import_step",
           "kind": "async_function",
-          "line": 483
+          "line": 486
         },
         {
           "name": "hosted_package_import_prepare",
           "kind": "async_function",
-          "line": 490
+          "line": 493
         },
         {
           "name": "hosted_package_import_finish",
           "kind": "async_function",
-          "line": 497
+          "line": 500
         },
         {
           "name": "hosted_package_import_cancel",
           "kind": "async_function",
-          "line": 504
+          "line": 507
         },
         {
           "name": "hosted_data_export",
           "kind": "function",
-          "line": 511
+          "line": 514
         },
         {
           "name": "hosted_project_metadata",
           "kind": "function",
-          "line": 518
+          "line": 521
         },
         {
           "name": "hosted_project_health",
           "kind": "function",
-          "line": 522
+          "line": 525
         },
         {
           "name": "hosted_asset_upload",
           "kind": "async_function",
-          "line": 527
+          "line": 530
         },
         {
           "name": "hosted_asset_read",
           "kind": "function",
-          "line": 535
+          "line": 538
         },
         {
           "name": "hosted_integrity_deep",
           "kind": "function",
-          "line": 543
+          "line": 546
         },
         {
           "name": "_body",
           "kind": "async_function",
-          "line": 557
+          "line": 560
         },
         {
           "name": "_bounded_upload",
           "kind": "async_function",
-          "line": 564
+          "line": 567
         },
         {
           "name": "_read_project_upload",
           "kind": "async_function",
-          "line": 581
+          "line": 584
         },
         {
           "name": "_create",
           "kind": "function",
-          "line": 590
+          "line": 593
         },
         {
           "name": "_list",
           "kind": "function",
-          "line": 605
+          "line": 608
         },
         {
           "name": "_get",
           "kind": "function",
-          "line": 609
+          "line": 612
         },
         {
           "name": "_update",
           "kind": "function",
-          "line": 613
+          "line": 616
         },
         {
           "name": "_delete",
           "kind": "function",
-          "line": 619
+          "line": 622
         },
         {
           "name": "_project_snapshot",
           "kind": "function",
-          "line": 626
+          "line": 629
         },
         {
           "name": "hosted_bootstrap",
           "kind": "function",
-          "line": 691
+          "line": 694
         },
         {
           "name": "_accepts_manuscript_gzip",
           "kind": "function",
-          "line": 695
+          "line": 698
         },
         {
           "name": "_manuscript_response",
           "kind": "function",
-          "line": 702
+          "line": 705
         },
         {
           "name": "hosted_book",
           "kind": "function",
-          "line": 716
+          "line": 719
         },
         {
           "name": "hosted_document_create",
           "kind": "async_function",
-          "line": 778
+          "line": 781
         },
         {
           "name": "hosted_document_update",
           "kind": "async_function",
-          "line": 780
+          "line": 783
         },
         {
           "name": "hosted_document_delete",
           "kind": "function",
-          "line": 782
+          "line": 785
         },
         {
           "name": "hosted_chapter_create",
           "kind": "async_function",
-          "line": 786
+          "line": 789
         },
         {
           "name": "hosted_chapter_get",
           "kind": "function",
-          "line": 788
+          "line": 791
         },
         {
           "name": "hosted_chapter_read_cache",
           "kind": "async_function",
-          "line": 844
+          "line": 847
         },
         {
           "name": "hosted_chapter_update",
           "kind": "async_function",
-          "line": 853
+          "line": 856
         },
         {
           "name": "hosted_chapter_delete",
           "kind": "function",
-          "line": 864
+          "line": 867
         },
         {
           "name": "hosted_chapter_blocks",
           "kind": "async_function",
-          "line": 866
+          "line": 869
         },
         {
           "name": "hosted_scene_create",
           "kind": "async_function",
-          "line": 878
+          "line": 881
         },
         {
           "name": "hosted_scene_update",
           "kind": "async_function",
-          "line": 880
+          "line": 883
         },
         {
           "name": "hosted_scene_delete",
           "kind": "function",
-          "line": 882
+          "line": 885
         },
         {
           "name": "hosted_scene_manuscript",
           "kind": "function",
-          "line": 884
+          "line": 887
         },
         {
           "name": "hosted_scene_blocks",
           "kind": "async_function",
-          "line": 904
+          "line": 907
         },
         {
           "name": "hosted_annotations",
           "kind": "function",
-          "line": 915
+          "line": 918
         },
         {
           "name": "hosted_annotations_batch",
           "kind": "async_function",
-          "line": 922
+          "line": 925
         },
         {
           "name": "hosted_annotation_update",
           "kind": "async_function",
-          "line": 935
+          "line": 938
         },
         {
           "name": "hosted_label_create",
           "kind": "async_function",
-          "line": 937
+          "line": 940
         },
         {
           "name": "_notes_call",
           "kind": "function",
-          "line": 941
+          "line": 944
         },
         {
           "name": "hosted_comments",
           "kind": "function",
-          "line": 948
+          "line": 951
         },
         {
           "name": "hosted_comment_create",
           "kind": "async_function",
-          "line": 951
+          "line": 954
         },
         {
           "name": "hosted_comment_update",
           "kind": "async_function",
-          "line": 953
+          "line": 956
         },
         {
           "name": "hosted_comment_delete",
           "kind": "function",
-          "line": 955
+          "line": 958
         },
         {
           "name": "hosted_comment_message",
           "kind": "async_function",
-          "line": 957
+          "line": 960
         },
         {
           "name": "hosted_bookmark_get",
           "kind": "function",
-          "line": 962
+          "line": 965
         },
         {
           "name": "hosted_bookmark_put",
           "kind": "async_function",
-          "line": 965
+          "line": 968
         },
         {
           "name": "hosted_bookmark_delete",
           "kind": "function",
-          "line": 968
+          "line": 971
         },
         {
           "name": "hosted_ui_state_batch",
           "kind": "function",
-          "line": 971
+          "line": 974
         },
         {
           "name": "hosted_ui_state_get",
           "kind": "function",
-          "line": 982
+          "line": 985
         },
         {
           "name": "hosted_ui_state_put",
           "kind": "async_function",
-          "line": 987
+          "line": 990
         },
         {
           "name": "hosted_tasks",
           "kind": "function",
-          "line": 1004
+          "line": 1007
         },
         {
           "name": "hosted_task_create",
           "kind": "async_function",
-          "line": 1006
+          "line": 1009
         },
         {
           "name": "hosted_task_update",
           "kind": "async_function",
-          "line": 1008
+          "line": 1011
         },
         {
           "name": "hosted_task_delete",
           "kind": "function",
-          "line": 1010
+          "line": 1013
         },
         {
           "name": "hosted_milestones",
           "kind": "function",
-          "line": 1012
+          "line": 1015
         },
         {
           "name": "hosted_milestone_create",
           "kind": "async_function",
-          "line": 1014
+          "line": 1017
         },
         {
           "name": "hosted_canvas_create",
           "kind": "async_function",
-          "line": 1018
+          "line": 1021
         },
         {
           "name": "hosted_canvas_get",
           "kind": "function",
-          "line": 1020
+          "line": 1023
         },
         {
           "name": "hosted_canvas_update",
           "kind": "async_function",
-          "line": 1023
+          "line": 1026
         },
         {
           "name": "hosted_canvas_delete",
           "kind": "function",
-          "line": 1025
+          "line": 1028
         },
         {
           "name": "hosted_canvas_node",
           "kind": "async_function",
-          "line": 1027
+          "line": 1030
         },
         {
           "name": "hosted_canvas_edge",
           "kind": "async_function",
-          "line": 1029
+          "line": 1032
         },
         {
           "name": "hosted_maps",
           "kind": "function",
-          "line": 1036
+          "line": 1039
         },
         {
           "name": "hosted_map_create",
           "kind": "async_function",
-          "line": 1038
+          "line": 1041
         },
         {
           "name": "hosted_map_get",
           "kind": "function",
-          "line": 1040
+          "line": 1043
         },
         {
           "name": "hosted_map_update",
           "kind": "async_function",
-          "line": 1048
+          "line": 1051
         },
         {
           "name": "hosted_map_delete",
           "kind": "function",
-          "line": 1050
+          "line": 1053
         },
         {
           "name": "hosted_map_line",
           "kind": "async_function",
-          "line": 1052
+          "line": 1055
         },
         {
           "name": "hosted_map_item",
           "kind": "async_function",
-          "line": 1054
+          "line": 1057
         },
         {
           "name": "hosted_map_junction",
           "kind": "async_function",
-          "line": 1057
+          "line": 1060
         },
         {
           "name": "hosted_reviews",
           "kind": "function",
-          "line": 1061
+          "line": 1064
         },
         {
           "name": "_reviews_with_participants",
           "kind": "function",
-          "line": 1065
+          "line": 1068
         },
         {
           "name": "hosted_review_create",
           "kind": "async_function",
-          "line": 1072
+          "line": 1075
         },
         {
           "name": "hosted_review_get",
           "kind": "function",
-          "line": 1074
+          "line": 1077
         },
         {
           "name": "hosted_review_update",
           "kind": "async_function",
-          "line": 1078
+          "line": 1081
         },
         {
           "name": "hosted_review_delete",
           "kind": "function",
-          "line": 1080
+          "line": 1083
         },
         {
           "name": "hosted_review_participant",
           "kind": "async_function",
-          "line": 1082
+          "line": 1085
         },
         {
           "name": "hosted_questionnaires",
           "kind": "function",
-          "line": 1084
+          "line": 1087
         },
         {
           "name": "hosted_questionnaire_create",
           "kind": "async_function",
-          "line": 1086
+          "line": 1089
         },
         {
           "name": "_checkpoint_ui",
           "kind": "function",
-          "line": 1089
+          "line": 1092
         },
         {
           "name": "hosted_checkpoints",
           "kind": "function",
-          "line": 1094
+          "line": 1097
         },
         {
           "name": "hosted_checkpoint_create",
           "kind": "async_function",
-          "line": 1099
+          "line": 1102
         },
         {
           "name": "hosted_checkpoint_get",
           "kind": "function",
-          "line": 1108
+          "line": 1111
         },
         {
           "name": "hosted_history_list",
           "kind": "function",
-          "line": 1113
+          "line": 1116
         },
         {
           "name": "hosted_autocommit",
           "kind": "async_function",
-          "line": 1115
+          "line": 1118
         },
         {
           "name": "_commit_history_snapshot",
           "kind": "function",
-          "line": 1120
+          "line": 1123
         },
         {
           "name": "hosted_local_backup_unavailable",
           "kind": "function",
-          "line": 1142
+          "line": 1145
         },
         {
           "name": "hosted_unported_bulk_mutation",
           "kind": "function",
-          "line": 1152
+          "line": 1155
         }
       ]
     },
@@ -14512,17 +14512,47 @@
     },
     {
       "file": "src/hosted/shell_assets.py",
-      "lines": 64,
+      "lines": 88,
       "symbols": [
+        {
+          "name": "accepts_gzip",
+          "kind": "function",
+          "line": 23
+        },
+        {
+          "name": "_encoded",
+          "kind": "function",
+          "line": 27
+        },
+        {
+          "name": "_asset_response",
+          "kind": "function",
+          "line": 31
+        },
+        {
+          "name": "_locale",
+          "kind": "function",
+          "line": 41
+        },
+        {
+          "name": "locale_response",
+          "kind": "function",
+          "line": 45
+        },
+        {
+          "name": "shell_response",
+          "kind": "function",
+          "line": 49
+        },
         {
           "name": "shell",
           "kind": "function",
-          "line": 24
+          "line": 54
         },
         {
           "name": "EditorStaticFiles",
           "kind": "class",
-          "line": 49
+          "line": 79
         }
       ]
     },

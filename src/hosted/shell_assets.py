@@ -1,4 +1,4 @@
-"""Public application assets only. No account, locale or document data."""
+"""Public application assets only. No account or document data."""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -20,6 +20,36 @@ _GROUPS = {
 }
 
 
+def accepts_gzip(headers):
+    return any(item.strip() == 'gzip' for item in headers.get('accept-encoding', '').lower().split(','))
+
+
+def _encoded(raw):
+    return raw, gzip.compress(raw, compresslevel=4, mtime=0)
+
+
+def _asset_response(payload, mime, request_headers):
+    raw, compressed = payload
+    headers = {'Vary': 'Accept-Encoding'}
+    if accepts_gzip(request_headers):
+        headers['Content-Encoding'] = 'gzip'
+        raw = compressed
+    return Response(raw, media_type=mime, headers=headers)
+
+
+@lru_cache(maxsize=8)
+def _locale(path):
+    return _encoded(path.read_bytes())
+
+
+def locale_response(path, request_headers):
+    return _asset_response(_locale(path), 'application/json', request_headers)
+
+
+def shell_response(request_headers):
+    return _asset_response(shell()[0], 'text/html', request_headers)
+
+
 @lru_cache(maxsize=1)
 def shell():
     """One immutable application image per process, in index.html order."""
@@ -39,11 +69,11 @@ def shell():
         script = kind == 'js'
         raw = (b'\n;\n' if script else b'\n').join(parts)
         filename = f'editor-startup.{kind}'
-        assets[filename] = (raw, gzip.compress(raw, compresslevel=4, mtime=0))
+        assets[filename] = _encoded(raw)
         url = f'/static/{filename}?v={APP_VERSION}'
         tag = (f'<script src="{url}"></script>' if script else f'<link rel="stylesheet" href="{url}">')
         source = source.replace(groups[0], tag + '\n', 1)
-    return source, assets
+    return _encoded(source.encode('utf-8')), assets
 
 
 class EditorStaticFiles(StaticFiles):
@@ -54,11 +84,5 @@ class EditorStaticFiles(StaticFiles):
         _, assets = await run_in_threadpool(shell)
         if path not in assets:
             return await super().get_response(path, scope)
-        raw, compressed = assets[path]
-        headers = {'Vary': 'Accept-Encoding'}
-        accepted = Headers(scope=scope).get('accept-encoding', '').lower().split(',')
-        if 'gzip' in (token.strip() for token in accepted):
-            headers['Content-Encoding'] = 'gzip'
-            raw = compressed
         mime = 'application/javascript' if path.endswith('.js') else 'text/css'
-        return Response(raw, media_type=mime, headers=headers)
+        return _asset_response(assets[path], mime, Headers(scope=scope))

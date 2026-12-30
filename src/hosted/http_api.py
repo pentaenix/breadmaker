@@ -269,8 +269,8 @@ def hosted_shell(request: Request, project_id: str=''):
             # destination. GET only navigates; creation remains an authenticated POST.
             return RedirectResponse('/?new_project=1',status_code=303,
                                     headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
-    from hosted.shell_assets import shell
-    return shell()[0]
+    from hosted.shell_assets import shell_response
+    return shell_response(request.headers)
 
 
 @platform_router.get('/api/health')
@@ -295,11 +295,14 @@ def hosted_locales():
 
 
 @platform_router.get('/locales/{locale_code}.json')
-def hosted_locale_file(locale_code:str):
+def hosted_locale_file(locale_code:str,request:Request):
     code=re.sub(r'[^A-Za-z0-9_-]','',str(locale_code or ''))
     path=LOCALES/f'{code}.json'
     if not code or not path.is_file():raise HTTPException(404,detail='Locale not found')
-    return FileResponse(path,media_type='application/json',headers={'Cache-Control':'no-store, max-age=0'})
+    if 'range' in request.headers:
+        return FileResponse(path,media_type='application/json',headers={'Cache-Control':'no-store, max-age=0'})
+    from hosted.shell_assets import locale_response
+    return locale_response(path,request.headers)
 
 
 @platform_router.get('/api/auth/session')
@@ -695,8 +698,8 @@ def hosted_bootstrap(request:Request):
 def _accepts_manuscript_gzip(request):
     # Limit this to explicit editor fetches. No credentials, reflected input,
     # account responses, errors or mutation results share this compression path.
-    encodings = request.headers.get('accept-encoding', '').lower().split(',')
-    return request.headers.get('x-breadmaker-client') and any(item.strip() == 'gzip' for item in encodings)
+    from hosted.shell_assets import accepts_gzip
+    return request.headers.get('x-breadmaker-client') and accepts_gzip(request.headers)
 
 
 def _manuscript_response(response):
