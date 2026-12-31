@@ -60,21 +60,22 @@ $('#manuscriptPaper')?.addEventListener('beforeinput',event=>{if(state.mutationB
 function markDirty(source){
   state.bookDOMActive=null;state.bookDOMCache=null;
   state.bookCache.clear();
-  let chapterId=null,wrap=null;if(typeof source==='number'||typeof source==='string')chapterId=entityId(source);else if(source?.target){wrap=source.target.closest?.('.manuscript-block-wrap');chapterId=wrap?entityId(wrap.dataset.chapterId):null}if(!chapterId&&state.viewMode==='chapter')chapterId=state.chapter?.id;if(wrap&&outlineStyleLevel(wrap.dataset.style)){const text=wrap.querySelector('.manuscript-block')?.innerText||'';const item=state.chapterOutlines.find(row=>String(row.id)===String(wrap.dataset.blockId));if(item)item.text_content=text;const label=$(`.outline-nav[data-block-id="${CSS.escape(String(wrap.dataset.blockId))}"] .outline-nav-label`);if(label)label.textContent=text||i18nSource('Untitled section')}
-  const wasClean=!state.dirty&&!state.dirtyChapters.size;const generation=++state.editGeneration;if(chapterId){state.dirtyChapters.add(chapterId);state.chapterDirtyGeneration.set(entityId(chapterId),generation)}state.dirty=true;if(wasClean)ensureEditBaseline().catch(error=>console.warn('Edit baseline failed',error));state.lastRevisionLabel=`Edited ${visibleChapterById(chapterId)?.title||'manuscript'}`;setSaveState('Saving…');scheduleCrashJournal();clearTimeout(state.saveTimer);state.saveTimer=setTimeout(()=>flushSave().catch(()=>{}),700);scheduleQuietHistory();scheduleWordCount();
+  let chapterId=null,wrap=null;if(typeof source==='number'||typeof source==='string')chapterId=entityId(source);else if(source?.target){wrap=source.target.closest?.('.manuscript-block-wrap');chapterId=wrap?entityId(wrap.dataset.chapterId):null}if(!chapterId&&state.viewMode==='chapter')chapterId=state.chapter?.id;if(wrap&&outlineStyleLevel(wrap.dataset.style)){const text=manuscriptParagraphText(wrap.querySelector('.manuscript-block'));const item=state.chapterOutlines.find(row=>String(row.id)===String(wrap.dataset.blockId));if(item)item.text_content=text;const label=$(`.outline-nav[data-block-id="${CSS.escape(String(wrap.dataset.blockId))}"] .outline-nav-label`);if(label)label.textContent=text||i18nSource('Untitled section')}
+  const wasClean=!state.dirty&&!state.dirtyChapters.size;const generation=++state.editGeneration;if(chapterId){state.dirtyChapters.add(chapterId);state.chapterDirtyGeneration.set(entityId(chapterId),generation)}state.dirty=true;if(wasClean)ensureEditBaseline().catch(error=>console.warn('Edit baseline failed',error));state.lastRevisionLabel=`Edited ${visibleChapterById(chapterId)?.title||'manuscript'}`;setSaveState('Saving…');scheduleCrashJournal();clearTimeout(state.saveTimer);state.saveTimer=setTimeout(()=>flushSave().catch(()=>{}),700);scheduleQuietHistory();scheduleWordCount(chapterId);
 }
 
 async function saveOneChapter(chapterId){
-  const wraps=wrapsForChapter(chapterId),blocks=wraps.map(serializeWrap),ch=storageChapterById(chapterId);if(!ch)return;
-  await ensureEditBaseline();let revision=state.chapterRevisions.get(entityId(chapterId))||ch.revision||'',title=visibleChapterTitleText(chapterId);
+  const {wraps,blocks}=chapterRowsForStorage(chapterId),ch=storageChapterById(chapterId);if(!ch)return;
+  const generation=state.chapterDirtyGeneration.get(entityId(chapterId))||state.editGeneration,title=visibleChapterTitleText(chapterId);
+  await ensureEditBaseline();let revision=state.chapterRevisions.get(entityId(chapterId))||ch.revision||'';
   if(title!==ch.title){const titled=await api(`/api/chapters/${chapterId}/title`,{method:'PATCH',body:JSON.stringify({title,expected_revision:revision})});revision=titled.revision||revision;state.chapterRevisions.set(entityId(chapterId),revision);updateChapterTitleState(chapterId,title,revision)}
-  const result=await api(`/api/chapters/${chapterId}/blocks`,{method:'PUT',body:JSON.stringify({blocks,expected_revision:revision})});state.chapterRevisions.set(entityId(chapterId),result.revision||revision);ch.revision=result.revision||revision;queueHostedReadCache(chapterId,result.revision||revision);await clearCrashDraft(chapterId);let outlineIdsChanged=false;wraps.forEach((wrap,index)=>{if(wrap.isConnected&&result.ids[index]&&wrap.dataset.blockId.startsWith('tmp_')){const previous=wrap.dataset.blockId;wrap.dataset.blockId=result.ids[index];if(state.manuscriptCollapsedHeadings.delete(previous)){state.manuscriptCollapsedHeadings.add(result.ids[index]);outlineIdsChanged=true}}});state.chapterOutlines=state.chapterOutlines.filter(item=>entityId(item.chapter_id)!==entityId(chapterId));wraps.forEach((wrap,index)=>{if(outlineStyleLevel(wrap.dataset.style))state.chapterOutlines.push({id:wrap.dataset.blockId,chapter_id:entityId(chapterId),position:index,semantic_style:wrap.dataset.style,text_content:wrap.querySelector('.manuscript-block')?.innerText||''})});renderChapterTree();if(outlineIdsChanged)persistManuscriptOutlineState();
+  const result=await api(`/api/chapters/${chapterId}/blocks`,{method:'PUT',body:JSON.stringify({blocks,expected_revision:revision})});state.chapterRevisions.set(entityId(chapterId),result.revision||revision);ch.revision=result.revision||revision;queueHostedReadCache(chapterId,result.revision||revision);let outlineIdsChanged=false;wraps.forEach((wrap,index)=>{if(wrap.isConnected&&result.ids[index]&&wrap.dataset.blockId.startsWith('tmp_')){const previous=wrap.dataset.blockId;wrap.dataset.blockId=result.ids[index];if(state.manuscriptCollapsedHeadings.delete(previous)){state.manuscriptCollapsedHeadings.add(result.ids[index]);outlineIdsChanged=true}}});state.chapterOutlines=state.chapterOutlines.filter(item=>entityId(item.chapter_id)!==entityId(chapterId));wraps.forEach((wrap,index)=>{if(outlineStyleLevel(wrap.dataset.style))state.chapterOutlines.push({id:wrap.dataset.blockId,chapter_id:entityId(chapterId),position:index,semantic_style:wrap.dataset.style,text_content:manuscriptParagraphText(wrap.querySelector('.manuscript-block'))})});if(outlineIdsChanged)persistManuscriptOutlineState();await acknowledgeCrashDraft(chapterId,generation);
 }
 async function saveSceneView(){
-  if(state.viewMode!=='scene'||!state.scene)return;await ensureEditBaseline();const wraps=$$('.manuscript-block-wrap'),payload=wraps.map(serializeSceneWrap),chapterIds=[...new Set(payload.map(b=>entityId(b.chapter_id)))],expected_revisions=Object.fromEntries(chapterIds.map(id=>[String(id),state.chapterRevisions.get(id)||'']));
+  if(state.viewMode!=='scene'||!state.scene)return;await ensureEditBaseline();const wraps=$$('.manuscript-block-wrap'),payload=wraps.map(serializeSceneWrap),generation=state.editGeneration,chapterIds=[...new Set(payload.map(b=>entityId(b.chapter_id)))],expected_revisions=Object.fromEntries(chapterIds.map(id=>[String(id),state.chapterRevisions.get(id)||'']));
   for(const chapterId of chapterIds){const ch=storageChapterById(chapterId),title=visibleChapterTitleText(chapterId);if(ch&&title!==ch.title){const titled=await api(`/api/chapters/${chapterId}/title`,{method:'PATCH',body:JSON.stringify({title,expected_revision:expected_revisions[String(chapterId)]||''})});const revision=titled.revision||expected_revisions[String(chapterId)]||'';expected_revisions[String(chapterId)]=revision;state.chapterRevisions.set(entityId(chapterId),revision);updateChapterTitleState(chapterId,title,revision)}}
   const result=await api(`/api/scenes/${state.scene.id}/blocks`,{method:'PUT',body:JSON.stringify({blocks:payload,expected_revisions})});
-  for(const [cid,rev] of Object.entries(result.chapter_revisions||{})){state.chapterRevisions.set(entityId(cid),rev);const ch=storageChapterById(entityId(cid));if(ch)ch.revision=rev;await clearCrashDraft(entityId(cid))}wraps.forEach((wrap,index)=>{if(wrap.isConnected&&result.ids?.[index]&&wrap.dataset.blockId.startsWith('tmp_'))wrap.dataset.blockId=result.ids[index]});
+  for(const [cid,rev] of Object.entries(result.chapter_revisions||{})){state.chapterRevisions.set(entityId(cid),rev);const ch=storageChapterById(entityId(cid));if(ch)ch.revision=rev;await acknowledgeCrashDraft(entityId(cid),generation,{rebase:false})}wraps.forEach((wrap,index)=>{if(wrap.isConnected&&result.ids?.[index]&&wrap.dataset.blockId.startsWith('tmp_'))wrap.dataset.blockId=result.ids[index]});
 }
 async function flushSave(){
   if(state.saveInFlight){await state.saveInFlight;if(state.dirty||state.dirtyChapters.size)return flushSave();return}
@@ -114,6 +115,56 @@ $('#manuscriptPaper').addEventListener('input',event=>{const title=$('#chapterTi
 $('#manuscriptPaper').addEventListener('keydown',event=>{const title=event.target.closest?.('#chapterTitle');if(!title)return;if(event.key==='Enter'){event.preventDefault();const first=$('.manuscript-block');if(first)placeCaret(first,0);return}if(event.key==='Backspace'||event.key==='Delete'){const sel=getSelection();if(!sel?.rangeCount||!sel.isCollapsed)return;const range=sel.getRangeAt(0),offset=offsetIn(title,range.startContainer,range.startOffset),len=title.innerText.length;if((event.key==='Backspace'&&offset===0)||(event.key==='Delete'&&offset>=len))event.preventDefault()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='hidden')return;if(state.dirty||state.dirtyChapters.size)flushSave().catch(()=>{});if(state.currentCanvas?.id)persistCurrentCanvasViewport().catch(()=>{});if(state.currentMap?.id)persistMapViewportNow().catch(()=>{})});
 window.addEventListener('beforeunload',e=>{if(state.dirty||state.dirtyChapters.size){e.preventDefault();e.returnValue=''}});
-let wordCountTimer=null;function scheduleWordCount(){clearTimeout(wordCountTimer);wordCountTimer=setTimeout(countWords,140)}
-function countWords(){const visibleWraps=$$('.manuscript-block-wrap').filter(w=>!w.classList.contains('scene-gap-hidden')),text=visibleWraps.map(w=>w.querySelector('.manuscript-block')?.textContent||'').join(' ').trim();const count=text?text.split(/\s+/).length:0;$('#wordCount').textContent=i18nCount(count,'status.words.one','status.words.many');const scenes=new Set(visibleWraps.map(w=>w.dataset.sceneId).filter(Boolean));$('#sceneStatus').textContent=scenes.size?i18nCount(scenes.size,'status.scenes.one','status.scenes.many'):'';}
+let wordCountTimer=null;
+const manuscriptWordCounts=new Map(),manuscriptWordCountDirty=new Set();
+let manuscriptWordCountEditor=null,manuscriptWordCountFull=false;
+function tallyManuscriptBlock(tally,content,sceneId){
+  const text=content.trim();
+  if(text)tally.words+=text.split(/\s+/).length;
+  if(sceneId)tally.scenes.add(sceneId);
+}
+function tallyManuscriptWraps(wraps){
+  const tally={words:0,scenes:new Set()};
+  for(const wrap of wraps){
+    if(wrap.classList.contains('scene-gap-hidden'))continue;
+    tallyManuscriptBlock(tally,wrap.querySelector('.manuscript-block')?.textContent||'',wrap.dataset.sceneId);
+  }
+  return tally;
+}
+function paintManuscriptWordCount(){
+  let count=0;const scenes=new Set();
+  for(const value of manuscriptWordCounts.values()){
+    count+=value.words;
+    for(const scene of value.scenes)scenes.add(scene);
+  }
+  $('#wordCount').textContent=i18nCount(count,'status.words.one','status.words.many');
+  $('#sceneStatus').textContent=scenes.size?i18nCount(scenes.size,'status.scenes.one','status.scenes.many'):'';
+}
+function scheduleWordCount(chapterId){
+  if(chapterId)manuscriptWordCountDirty.add(entityId(chapterId));
+  else manuscriptWordCountFull=true;
+  clearTimeout(wordCountTimer);
+  wordCountTimer=setTimeout(()=>{
+    if(manuscriptWordCountFull||manuscriptWordCountEditor!==$('#editor')){countWords();return}
+    for(const id of manuscriptWordCountDirty)manuscriptWordCounts.set(id,tallyManuscriptWraps(wrapsForChapter(id)));
+    manuscriptWordCountDirty.clear();paintManuscriptWordCount();
+  },140);
+}
+function countWords(renderedCounts=null){
+  clearTimeout(wordCountTimer);manuscriptWordCountDirty.clear();manuscriptWordCountFull=false;
+  manuscriptWordCountEditor=$('#editor');manuscriptWordCounts.clear();
+  if(renderedCounts instanceof Map){
+    for(const [id,tally] of renderedCounts)manuscriptWordCounts.set(id,tally);
+    paintManuscriptWordCount();
+    return;
+  }
+  const groups=new Map();
+  for(const wrap of $$('.manuscript-block-wrap')){
+    const id=entityId(wrap.dataset.chapterId);
+    if(!groups.has(id))groups.set(id,[]);
+    groups.get(id).push(wrap);
+  }
+  for(const [id,wraps] of groups)manuscriptWordCounts.set(id,tallyManuscriptWraps(wraps));
+  paintManuscriptWordCount();
+}
 

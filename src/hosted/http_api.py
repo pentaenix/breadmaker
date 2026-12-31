@@ -8,6 +8,7 @@ routers.  Every canonical mutation below resolves the authenticated project memb
 writes through ``HostedDomainStore`` or the specialized hosted project/asset ports.
 """
 
+import gzip
 import json
 import hashlib
 from io import BytesIO
@@ -268,7 +269,8 @@ def hosted_shell(request: Request, project_id: str=''):
             # destination. GET only navigates; creation remains an authenticated POST.
             return RedirectResponse('/?new_project=1',status_code=303,
                                     headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
-    return (STATIC/'index.html').read_text(encoding='utf-8')
+    from hosted.shell_assets import shell_response
+    return shell_response(request.headers)
 
 
 @platform_router.get('/api/health')
@@ -293,11 +295,14 @@ def hosted_locales():
 
 
 @platform_router.get('/locales/{locale_code}.json')
-def hosted_locale_file(locale_code:str):
+def hosted_locale_file(locale_code:str,request:Request):
     code=re.sub(r'[^A-Za-z0-9_-]','',str(locale_code or ''))
     path=LOCALES/f'{code}.json'
     if not code or not path.is_file():raise HTTPException(404,detail='Locale not found')
-    return FileResponse(path,media_type='application/json',headers={'Cache-Control':'no-store, max-age=0'})
+    if 'range' in request.headers:
+        return FileResponse(path,media_type='application/json',headers={'Cache-Control':'no-store, max-age=0'})
+    from hosted.shell_assets import locale_response
+    return locale_response(path,request.headers)
 
 
 @platform_router.get('/api/auth/session')
@@ -334,11 +339,20 @@ def hosted_editor_lease_release():
 
 @platform_router.get('/api/workspace')
 def hosted_workspace():
-    uid=_uid();projects=runtime.projects.list(uid);target=runtime.projects.profile_project_target(uid)
+    uid=_uid()
+    # Keep actor checks in the original request and isolate each independent
+    # provider read in its own context. No account state survives the request.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        project_list=pool.submit(copy_context().run,runtime.projects.list,uid)
+        trash_list=pool.submit(copy_context().run,runtime.projects.list_trash,uid)
+        target=runtime.projects.profile_project_target(uid)
+        actor=runtime.identity.current_actor(target,require_membership=False) if target else runtime.identity.current_actor(require_membership=False)
+        projects=project_list.result()
+        trash=trash_list.result()
     return {
         'projects':[_json_public(row) for row in projects],
-        'active_project_id':target,'root':None,'actor':runtime.identity.current_actor(target,require_membership=False).public() if target else runtime.identity.current_actor(require_membership=False).public(),
-        'runtime':runtime.mode,'capabilities':runtime.capabilities.public(),'recovery':None,'recovery_candidates':[],'trash':runtime.projects.list_trash(uid),
+        'active_project_id':target,'root':None,'actor':actor.public(),
+        'runtime':runtime.mode,'capabilities':runtime.capabilities.public(),'recovery':None,'recovery_candidates':[],'trash':trash,
     }
 
 
@@ -380,7 +394,10 @@ async def hosted_project_create(request:Request):
 
 @platform_router.post('/api/projects/{project_id}/activate')
 def hosted_project_activate(project_id:str):
-    try:return {'project':runtime.projects.activate(project_id),'reload':True}
+    try:
+        project=runtime.projects.activate(project_id)
+        actor=runtime.identity.current_actor(project_id,require_membership=True)
+        return {'project':project,'actor':actor.public(),'reload':True}
     except Exception as exc:raise _error(exc)
 
 @platform_router.patch('/api/projects/{project_id}')
@@ -678,6 +695,26 @@ def hosted_bootstrap(request:Request):
     try:return _project_snapshot(_pid(request),navigation_only=request.query_params.get('navigation_only')=='true')
     except Exception as exc:raise _error(exc)
 
+def _accepts_manuscript_gzip(request):
+    # Limit this to explicit editor fetches. No credentials, reflected input,
+    # account responses, errors or mutation results share this compression path.
+    from hosted.shell_assets import accepts_gzip
+    return request.headers.get('x-breadmaker-client') and accepts_gzip(request.headers)
+
+
+def _manuscript_response(response):
+    # Called only after authorization, revision and uncompressed size checks.
+    # Keep the JSON schema unchanged, including images and rich text.
+    response.headers['Vary'] = 'Accept-Encoding, X-Breadmaker-Client'
+    if len(response.body) >= 4096:
+        compressed = gzip.compress(response.body, compresslevel=2, mtime=0)
+        if len(compressed) < len(response.body):
+            response.body = compressed
+            response.headers['Content-Encoding'] = 'gzip'
+            response.headers['Content-Length'] = str(len(compressed))
+    return response
+
+
 @product_router.get('/api/book')
 def hosted_book(request:Request):
     def tag(pid,tab,generation):
@@ -697,10 +734,15 @@ def hosted_book(request:Request):
         bundled=request.query_params.get('bundled')=='true'
         data=_project_snapshot(pid,manuscript_only=True,manifest_only=manifest or bundled)
         timings['manifest']=perf_counter()-started
-        if manifest or bundled:
-            if tab and not any(str(row['id'])==tab for row in data['tabs']):
+        # Small books use a full snapshot instead of a manifest. Their tab
+        # boundary must be identical, including when the new tab is empty.
+        if tab:
+            if not any(str(row['id'])==tab for row in data['tabs']):
                 raise DocumentNotFound('DOCUMENT_NOT_FOUND')
-            data['chapters']=[row for row in data['chapters'] if not tab or str(row.get('tab_id'))==tab]
+            data['chapters']=[row for row in data['chapters'] if str(row.get('tab_id'))==tab]
+            chapter_ids={row['id'] for row in data['chapters']}
+            data['blocks']=[row for row in data['blocks'] if row.get('chapter_id') in chapter_ids]
+            data['cache_refresh_chapters']=[cid for cid in data['cache_refresh_chapters'] if cid in chapter_ids]
         if bundled:
             phase=perf_counter()
             blocks=None
@@ -726,6 +768,8 @@ def hosted_book(request:Request):
         if bundled and len(response.body)>8*1024*1024:
             data.update(blocks=[],bundled=False)
             response=JSONResponse(data,headers={'Cache-Control':'private, no-store','ETag':data['read_tag']})
+        if data['blocks'] and _accepts_manuscript_gzip(request):
+            response=_manuscript_response(response)
         if bundled:
             timings['encode']=perf_counter()-phase
             response.headers['Server-Timing']=', '.join(f'{name};dur={seconds*1000:.1f}' for name,seconds in timings.items())
@@ -761,24 +805,43 @@ def hosted_chapter_get(cid:str,request:Request):
         return Response(status_code=304,headers={'Cache-Control':'private, no-store','ETag':tag})
     cache_refresh=set()
     page_info={}
+    def read_blocks():
+        use_bundle = (page.get('adaptive_page') and page['page_offset'] == 0
+                      and request.query_params.get('bundled') == 'true'
+                      and _bundled_book_capacity.acquire(blocking=False))
+        try:
+            return _list('manuscript_block',{'project_id':pid},field='chapter_id',value=cid,
+                         cache_refresh_chapters=cache_refresh,page_info=page_info,
+                         bundle_chapter=bool(use_bundle),**page)
+        finally:
+            if use_bundle:
+                _bundled_book_capacity.release()
+
     from hosted.editing_packs import annotation_view
     # Independent authorized reads need not serialize their provider latency.
     # Each worker receives its own request context; both generation fences and
     # the existing bounded block hydration stay intact. No stale UI publication.
     with ThreadPoolExecutor(max_workers=3) as pool:
         chapter_read=pool.submit(copy_context().run,_get,'chapter',{'project_id':pid,'chapter_id':cid})
-        block_read=pool.submit(copy_context().run,_list,'manuscript_block',{'project_id':pid},
-            field='chapter_id',value=cid,cache_refresh_chapters=cache_refresh,page_info=page_info,**page)
+        block_read=pool.submit(copy_context().run,read_blocks)
         annotation_read=pool.submit(copy_context().run,annotation_view,_domain(),pid,_uid(),chapter=cid)
         chapter,blocks,annotations=chapter_read.result(),block_read.result(),annotation_read.result()
     if _domain().project_generation(pid,_uid())!=generation:
         raise HTTPException(409,detail='HOSTED_SNAPSHOT_GENERATION_CHANGED')
     revision=str(generation)
-    return {'chapter':{**chapter,'revision':revision},'blocks':blocks,'revision':revision,'annotations':annotations,
+    data={'chapter':{**chapter,'revision':revision},'blocks':blocks,'revision':revision,'annotations':annotations,
         'read_tag':tag,
         'cache_refresh_needed':bool(cache_refresh),
         'next_block_offset':page_info.get('next_block_offset'),
         'block_count':page_info.get('block_count',len(blocks))}
+    if page_info.get('bundled') or _accepts_manuscript_gzip(request):
+        response=JSONResponse(data,headers={'Cache-Control':'private, no-store'})
+        if page_info.get('bundled') and len(response.body)>8*1024*1024:
+            data.update(blocks=blocks[:128],next_block_offset=128)
+            response=JSONResponse(data,headers={'Cache-Control':'private, no-store'})
+        if _accepts_manuscript_gzip(request):
+            return _manuscript_response(response)
+    return data
 
 @product_router.post('/api/chapters/{cid}/read-cache')
 async def hosted_chapter_read_cache(cid:str,request:Request):

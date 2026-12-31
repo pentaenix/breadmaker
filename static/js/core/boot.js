@@ -125,7 +125,7 @@ async function loadRuntimeBootstrap(){
     const health=await api('/api/health');
     if(health?.app!=='Breadmaker Editor'||health?.runtime!=='local')throw error;
     const backendVersion=String(health?.version||'');
-    console.warn('Breadmaker runtime bootstrap endpoint was unavailable; continuing with attested local capabilities.',{frontend:'10.5.111',backend:backendVersion||'unknown'});
+    console.warn('Breadmaker runtime bootstrap endpoint was unavailable; continuing with attested local capabilities.',{frontend:'10.5.112',backend:backendVersion||'unknown'});
     return {...LOCAL_RUNTIME_FALLBACK,fallback:true,backend_version:backendVersion};
   }
 }
@@ -174,7 +174,12 @@ async function boot() {
     }
     if(String(state.workspace?.active_project_id||'')!==routedProject){
       if(!runtimeSupports('hosted_projects'))throw new Error('Project route did not bind the requested workspace.');
-      try{await api(`/api/projects/${routedProject}/activate`,{method:'POST'});state.workspace=await api('/api/workspace')}
+      try{
+        const activated=await api(`/api/projects/${routedProject}/activate`,{method:'POST'});
+        if(activated.actor&&String(activated.project?.id)===routedProject){
+          state.workspace={...state.workspace,active_project_id:routedProject,actor:activated.actor};
+        }else state.workspace=await api('/api/workspace');
+      }
       catch(error){if(error.status===404){location.replace('/?new_project=1');return}throw error}
     }
   }
@@ -225,7 +230,6 @@ async function boot() {
     restoreReviewUIState(bootUI,{render:false}),
     restoreManuscriptReviewsUI(bootUI),
   ]);
-  renderDocuments();renderChapterTree();applyOutlineVisibility();syncBookmarkToolbar();renderCanvasRail();renderMarkers();renderMapSwitcher();renderReviews();
 
   if(bootView==='manuscript'||bootView==='canvas'){
     await hydratePrimaryWorkspace(bootView);

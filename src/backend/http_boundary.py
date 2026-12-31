@@ -164,7 +164,11 @@ def install(app: FastAPI) -> None:
     # Registration order intentionally matches the historical monolith. The request
     # binding middleware is installed later by request_pipeline.install().
     app.middleware("http")(prevent_stale_local_ui_assets)
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    files = StaticFiles
+    if runtime.mode in {'hosted', 'hosted_dev'}:
+        from hosted.shell_assets import EditorStaticFiles
+        files = EditorStaticFiles
+    app.mount("/static", files(directory=STATIC), name="static")
     app.include_router(router)
     app.add_exception_handler(RequestValidationError,request_validation_exception_handler)
     app.add_exception_handler(HTTPException,http_exception_localization_bridge)

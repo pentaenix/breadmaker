@@ -17,8 +17,21 @@ function selectedBookChapterHeadingIds(range){
 function bookChapterSelectionIsTitleOnly(range){
   if(state.viewMode!=='book'||!range)return false;const element=node=>node?.nodeType===Node.ELEMENT_NODE?node:node?.parentElement,start=element(range.startContainer)?.closest?.('.book-chapter-title'),end=element(range.endContainer)?.closest?.('.book-chapter-title');return !!start&&start===end;
 }
+function manuscriptSibling(row,direction){
+  const sibling=direction<0?'previousElementSibling':'nextElementSibling';
+  const edge=direction<0?'lastElementChild':'firstElementChild';
+  let next=row[sibling];
+  if(!next&&row.parentElement?.classList.contains('manuscript-paragraph-group'))next=row.parentElement[sibling];
+  while(next?.classList.contains('manuscript-paragraph-group')){
+    if(next[edge])return next[edge];
+    next=next[sibling];
+  }
+  return next;
+}
 function adjacentManuscriptWrap(wrap,direction){
-  let node=direction<0?wrap.previousElementSibling:wrap.nextElementSibling;while(node&&!node.classList.contains('manuscript-block-wrap'))node=direction<0?node.previousElementSibling:node.nextElementSibling;return node||null
+  let node=manuscriptSibling(wrap,direction);
+  while(node&&!node.classList.contains('manuscript-block-wrap'))node=manuscriptSibling(node,direction);
+  return node;
 }
 function rangeTouchesManuscriptSurface(range){if(!range)return false;const editor=$('#editor'),title=$('#chapterTitle'),paper=$('#manuscriptPaper');if(editor?.contains(range.commonAncestorContainer))return true;if(state.viewMode==='chapter'&&paper?.contains(range.commonAncestorContainer)){try{return !!title&&range.intersectsNode(title)}catch{return false}}return false}
 function placeCaret(element,offset){element.focus();const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);let node,remain=offset;while((node=walker.nextNode())){if(remain<=node.nodeValue.length){const range=document.createRange();range.setStart(node,remain);range.collapse(true);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);return}remain-=node.nodeValue.length}const range=document.createRange();range.selectNodeContents(element);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range)}
@@ -30,21 +43,63 @@ function caretAtManuscriptVerticalEdge(prose,range,direction){
 }
 function moveCaretIntoAdjacentEmptyParagraph(event,prose){
   if(!['ArrowUp','ArrowDown'].includes(event.key)||event.shiftKey||event.metaKey||event.ctrlKey||event.altKey)return false;
-  const selection=getSelection();if(!selection?.rangeCount||!selection.isCollapsed)return false;const range=selection.getRangeAt(0),direction=event.key==='ArrowUp'?-1:1;if(!caretAtManuscriptVerticalEdge(prose,range,direction))return false;
+  const selection=getSelection();if(!selection?.rangeCount||!selection.isCollapsed)return false;const range=selection.getRangeAt(0),direction=event.key==='ArrowUp'?-1:1;
   const wrap=prose.closest('.manuscript-block-wrap'),adjacent=adjacentManuscriptWrap(wrap,direction),target=adjacent?.querySelector('.manuscript-block');if(!target||adjacent.classList.contains('scene-gap-hidden')||entityId(adjacent.dataset.chapterId)!==entityId(wrap.dataset.chapterId)||target.textContent.length)return false;
+  if(!caretAtManuscriptVerticalEdge(prose,range,direction))return false;
   event.preventDefault();event.stopPropagation();placeCaret(target,0);target.scrollIntoView({block:'nearest'});return true
 }
 function stopCaretAtManuscriptBoundary(event,prose){
   if(!['ArrowUp','ArrowDown'].includes(event.key)||event.shiftKey||event.metaKey||event.ctrlKey||event.altKey)return false;
-  const selection=getSelection();if(!selection?.rangeCount||!selection.isCollapsed)return false;const range=selection.getRangeAt(0),direction=event.key==='ArrowUp'?-1:1;if(!caretAtManuscriptVerticalEdge(prose,range,direction))return false;
-  const visible=$$('.manuscript-block').filter(candidate=>{const wrap=candidate.closest('.manuscript-block-wrap');return !wrap?.classList.contains('scene-gap-hidden')&&candidate.getClientRects().length});const boundary=direction<0?visible[0]:visible[visible.length-1];if(prose!==boundary)return false;
-  event.preventDefault();event.stopPropagation();return true
+  const selection=getSelection();if(!selection?.rangeCount||!selection.isCollapsed)return false;const range=selection.getRangeAt(0),direction=event.key==='ArrowUp'?-1:1;
+  // Interior movement normally needs just the adjacent paragraph. Only inspect
+  // layout at the actual visible view boundary, including hidden scene gaps.
+  const wrap=prose.closest('.manuscript-block-wrap'),editor=$('#editor');
+  if(!wrap||!editor.contains(wrap))return false;
+  for(let node=manuscriptSibling(wrap,direction);node;node=manuscriptSibling(node,direction)){
+    if(node.classList.contains('scene-gap-hidden'))continue;
+    const candidate=node.querySelector('.manuscript-block');
+    if(candidate&&candidate.getClientRects().length)return false;
+  }
+  if(!caretAtManuscriptVerticalEdge(prose,range,direction))return false;
+  event.preventDefault();event.stopPropagation();
+  const boundaryRange=document.createRange();boundaryRange.selectNodeContents(prose);boundaryRange.collapse(direction<0);
+  selection.removeAllRanges();selection.addRange(boundaryRange);return true
+}
+
+// Narrow the scan to the editor children touched by the range. Keep the
+// browser's intersection check for selections ending on a block boundary.
+function* manuscriptRangeProse(range){
+  const editor=$('#editor');
+  if(!editor||!range.intersectsNode(editor))return;
+  const startElement=range.startContainer.nodeType===Node.ELEMENT_NODE?range.startContainer:range.startContainer.parentElement;
+  const paragraph=startElement?.closest('.manuscript-block');
+  if(paragraph&&editor.contains(paragraph)&&paragraph.contains(range.endContainer)){
+    yield paragraph;
+    return;
+  }
+  function boundaryChild(container,offset,end){
+    if(container===editor)return editor.childNodes[offset-(end?1:0)];
+    let child=container;
+    while(child.parentNode!==editor)child=child.parentNode;
+    return child;
+  }
+  const first=editor.contains(range.startContainer)?boundaryChild(range.startContainer,range.startOffset,false):editor.firstChild;
+  const last=editor.contains(range.endContainer)?boundaryChild(range.endContainer,range.endOffset,true):editor.lastChild;
+  if(!first||!last)return;
+  for(let child=first;child;child=child.nextSibling){
+    if(child.nodeType===Node.ELEMENT_NODE){
+      for(const prose of child.querySelectorAll('.manuscript-block')){
+        if((child!==first&&child!==last)||range.intersectsNode(prose))yield prose;
+      }
+    }
+    if(child===last)break;
+  }
 }
 
 function selectionItems(rangeOverride=null){
-  const selection=getSelection(),editor=$('#editor');const range=rangeOverride||((selection?.rangeCount&&!selection.isCollapsed)?selection.getRangeAt(0):null);if(!range||range.collapsed)return[];if(!rangeTouchesManuscriptSurface(range))return[];const out=[];
-  for(const wrap of $$('.manuscript-block-wrap')){
-    const prose=wrap.querySelector('.manuscript-block');if(!prose)continue;let intersects=false;try{intersects=range.intersectsNode(prose)}catch{}if(!intersects)continue;const text=prose.innerText;let start=0,end=text.length;if(prose.contains(range.startContainer))start=offsetIn(prose,range.startContainer,range.startOffset);if(prose.contains(range.endContainer))end=offsetIn(prose,range.endContainer,range.endOffset);start=Math.max(0,Math.min(start,text.length));end=Math.max(start,Math.min(end,text.length));if(end>start)out.push({block_id:wrap.dataset.blockId,chapter_id:entityId(wrap.dataset.chapterId),start_offset:start,end_offset:end,selected_text:text.slice(start,end),prefix_context:text.slice(Math.max(0,start-45),start),suffix_context:text.slice(end,end+45),scene_id:wrap.dataset.sceneId?entityId(wrap.dataset.sceneId):null,wrap});
+  const selection=getSelection();const range=rangeOverride||((selection?.rangeCount&&!selection.isCollapsed)?selection.getRangeAt(0):null);if(!range||range.collapsed)return[];if(!rangeTouchesManuscriptSurface(range))return[];const out=[];
+  for(const prose of manuscriptRangeProse(range)){
+    const wrap=prose.closest('.manuscript-block-wrap');if(!wrap)continue;const text=manuscriptParagraphText(prose);let start=0,end=text.length;if(prose.contains(range.startContainer))start=offsetIn(prose,range.startContainer,range.startOffset);if(prose.contains(range.endContainer))end=offsetIn(prose,range.endContainer,range.endOffset);start=Math.max(0,Math.min(start,text.length));end=Math.max(start,Math.min(end,text.length));if(end>start)out.push({block_id:wrap.dataset.blockId,chapter_id:entityId(wrap.dataset.chapterId),start_offset:start,end_offset:end,selected_text:text.slice(start,end),prefix_context:text.slice(Math.max(0,start-45),start),suffix_context:text.slice(end,end+45),scene_id:wrap.dataset.sceneId?entityId(wrap.dataset.sceneId):null,wrap});
   }
   return out;
 }
@@ -110,7 +165,62 @@ $('#documentScroller').addEventListener('scroll',()=>{hideSelectionToolbar();hid
 
 
 document.addEventListener('keydown',event=>{if(event.key!=='Escape'||(!state.activeMarkupMarkerId&&!state.activeMarkupClear))return;const target=event.target;if(target?.matches?.('input,textarea,select'))return;state.activeMarkupMarkerId=null;state.activeMarkupClear=false;state.activeMarkupSelectionKey=null;renderMarkers();toast(i18nSource('Marker tool off'))});
+// A collapsed deletion in an empty writing surface has nothing to remove.
+function emptyManuscriptDelete(){
+  const selection=getSelection(),paper=$('#manuscriptPaper'),editor=$('#editor');
+  if(!selection?.rangeCount||!selection.isCollapsed||!editor||!paper?.contains(selection.anchorNode))return false;
+  if(selectionElement()?.closest('#chapterTitle,.book-chapter-title'))return false;
+  if(activeManuscriptProse()?.textContent.length)return false;
+  let paragraphs=0;
+  for(const element of editor.querySelectorAll('.manuscript-block,.manuscript-image-wrap,.book-chapter-heading')){
+    if(element.closest('.scene-gap-hidden')||!element.getClientRects().length)continue;
+    if(!element.classList.contains('manuscript-block')||element.textContent.length||++paragraphs>1)return false;
+  }
+  return true;
+}
+
+// Chrome can treat an unlaid-out group as one deletion unit. Handle a
+// paragraph join directly, even for Delete from a software keyboard.
+function joinAtGroupBoundary(event){
+  if(!event.cancelable||!['deleteContentForward','deleteContentBackward'].includes(event.inputType))return false;
+  const selection=getSelection(),prose=activeManuscriptProse();
+  if(!selection?.isCollapsed||!prose)return false;
+  const row=prose.closest('.manuscript-block-wrap');
+  if(!row?.parentElement.classList.contains('manuscript-paragraph-group'))return false;
+  const forward=event.inputType==='deleteContentForward';
+  if(forward?row.nextElementSibling:row.previousElementSibling)return false;
+  const offset=offsetIn(prose,selection.anchorNode,selection.anchorOffset);
+  if(offset!==(forward?prose.textContent.length:0))return false;
+  const neighbor=manuscriptSibling(row,forward?1:-1);
+  const other=neighbor?.querySelector('.manuscript-block');
+  if(!other||row.dataset.chapterId!==neighbor.dataset.chapterId)return false;
+  event.preventDefault();
+  const chapterId=entityId(row.dataset.chapterId);
+  recordUndo([chapterId],true);
+  const left=forward?prose:other,right=forward?other:prose;
+  const caret=left.textContent.length;
+  while(right.firstChild)left.appendChild(right.firstChild);
+  right.closest('.manuscript-block-wrap').remove();
+  placeCaret(left,caret);
+  markDirty(chapterId);
+  return true;
+}
+
+// A native replacement can touch several layout units, including ones
+// outside the viewport. Expose their contents before the browser mutates them.
+function exposeManuscriptEditRange(range){
+  const editor=$('#editor');
+  if(!editor.firstElementChild||!editor.querySelector('.manuscript-paragraph-group'))return;
+  const start=range.startContainer,end=range.endContainer;
+  const element=start.nodeType===Node.ELEMENT_NODE?start:start.parentElement;
+  if(element?.closest('.manuscript-paragraph-group')?.contains(end))return;
+  editor.classList.add('manuscript-range-edit');
+  editor.getBoundingClientRect();
+  requestAnimationFrame(()=>editor.classList.remove('manuscript-range-edit'));
+}
+
 $('#manuscriptPaper').addEventListener('beforeinput',event=>{
+  if(event.inputType.startsWith('delete')&&emptyManuscriptDelete()){if(event.cancelable)event.preventDefault();return}
   if(event.inputType==='historyUndo'||event.inputType==='historyRedo'){if(event.cancelable)event.preventDefault();requestHistory(event.inputType==='historyUndo'?'undo':'redo','beforeinput');return}
   const selection=getSelection(),range=selection?.rangeCount&&!selection.isCollapsed?selection.getRangeAt(0):null,titleOnlySelection=range&&focusedChapterSelectionIsTitleOnly(range);
   if(range&&!titleOnlySelection&&focusedChapterSelectionCoversStructure(range)&&(event.inputType.startsWith('insert')||event.inputType.startsWith('delete'))){
@@ -122,10 +232,14 @@ $('#manuscriptPaper').addEventListener('beforeinput',event=>{
   if(range&&state.viewMode==='book'&&event.inputType.startsWith('delete')&&!bookChapterSelectionIsTitleOnly(range)){const headings=selectedBookChapterHeadingIds(range),items=selectionItems(range);if(headings.length===1&&!items.length){if(event.cancelable)event.preventDefault();dissolveChapterBoundary(headings[0],{stayInBook:true}).catch(error=>toast(error.message||String(error)));return}}
   const selected=selectionItems();let chapterIds=selected.map(x=>x.chapter_id);if(!chapterIds.length){const heading=event.target.closest?.('.book-chapter-heading'),wrap=event.target.closest?.('.manuscript-block-wrap')||activeManuscriptWrap();if(heading?.dataset.chapterId)chapterIds=[entityId(heading.dataset.chapterId)];else if(wrap)chapterIds=[entityId(wrap.dataset.chapterId)]}
   const unique=[...new Set(chapterIds)];if(unique.length>1&&(event.inputType.startsWith('insert')||event.inputType.startsWith('delete'))){if(event.cancelable)event.preventDefault();toast('Cross-Chapter prose stays protected. Delete a Chapter header itself, or Backspace at the start of its first paragraph, to remove that Chapter boundary.');return}
+  if(joinAtGroupBoundary(event))return;
+  const affected=range||(event.inputType.startsWith('delete')&&event.getTargetRanges?.()[0]);
+  if(affected)exposeManuscriptEditRange(affected);
   recordUndo(chapterIds,false);
 });
 
 $('#manuscriptPaper').addEventListener('keydown',event=>{
+  if((event.key==='Backspace'||event.key==='Delete')&&emptyManuscriptDelete()){event.preventDefault();return}
   const prose=event.target.closest?.('.manuscript-block')||activeManuscriptProse();if(!prose)return;
   if(moveCaretIntoAdjacentEmptyParagraph(event,prose))return;
   if(stopCaretAtManuscriptBoundary(event,prose))return;
@@ -133,7 +247,7 @@ $('#manuscriptPaper').addEventListener('keydown',event=>{
   if(crossChapter&&['Enter','Backspace','Delete','Tab'].includes(event.key)){event.preventDefault();toast('The chapter boundary is structural. Use selection actions across chapters, but edit prose within one chapter.');return}
   if(event.key==='Tab'){event.preventDefault();document.execCommand('insertText',false,'\t');markDirty(event);return}
   if((event.key==='Backspace'||event.key==='Delete')&&!event.metaKey&&!event.ctrlKey&&!event.altKey){
-    const selection=getSelection();if(selection?.rangeCount&&selection.isCollapsed){const range=selection.getRangeAt(0);if(prose.contains(range.startContainer)){const offset=offsetIn(prose,range.startContainer,range.startOffset),wrap=prose.closest('.manuscript-block-wrap'),textLength=prose.innerText.length,direction=event.key==='Backspace'?-1:1;let adjacent=wrap;do{adjacent=direction<0?adjacent?.previousElementSibling:adjacent?.nextElementSibling}while(adjacent&&(adjacent.classList.contains('ghost-scene-title')||adjacent.classList.contains('ghost-scene-end')||adjacent.classList.contains('book-chapter-heading')));const atEdge=event.key==='Backspace'?offset===0:offset>=textLength;if(atEdge&&adjacent?.classList.contains('manuscript-image-wrap')&&entityId(adjacent.dataset.chapterId)===entityId(wrap.dataset.chapterId)){event.preventDefault();event.stopPropagation();removeManuscriptImageWrap(adjacent,{caretProse:prose,caretOffset:offset});return}}}
+    const selection=getSelection();if(selection?.rangeCount&&selection.isCollapsed){const range=selection.getRangeAt(0);if(prose.contains(range.startContainer)){const offset=offsetIn(prose,range.startContainer,range.startOffset),wrap=prose.closest('.manuscript-block-wrap'),textLength=prose.innerText.length,direction=event.key==='Backspace'?-1:1;let adjacent=wrap;do{adjacent=manuscriptSibling(adjacent,direction)}while(adjacent&&(adjacent.classList.contains('ghost-scene-title')||adjacent.classList.contains('ghost-scene-end')||adjacent.classList.contains('book-chapter-heading')));const atEdge=event.key==='Backspace'?offset===0:offset>=textLength;if(atEdge&&adjacent?.classList.contains('manuscript-image-wrap')&&entityId(adjacent.dataset.chapterId)===entityId(wrap.dataset.chapterId)){event.preventDefault();event.stopPropagation();removeManuscriptImageWrap(adjacent,{caretProse:prose,caretOffset:offset});return}}}
   }
   if(state.viewMode==='book'&&chapterMarkersVisible()&&(event.key==='Backspace'||event.key==='Delete')){
     const selection=getSelection();if(selection?.rangeCount&&selection.isCollapsed){const range=selection.getRangeAt(0),offset=offsetIn(prose,range.startContainer,range.startOffset),wrap=prose.closest('.manuscript-block-wrap'),textLength=prose.innerText.length;
@@ -146,7 +260,7 @@ $('#manuscriptPaper').addEventListener('keydown',event=>{
     const tail=range.cloneRange();tail.setEnd(prose,prose.childNodes.length);const fragment=tail.extractContents(),holder=document.createElement('div');holder.appendChild(fragment);const nextStyle=outlineStyleLevel(wrap.dataset.style)?'body':(wrap.dataset.style||'body');const newWrap=makeBlockWrap({id:newTempId(),block_type:'paragraph',semantic_style:nextStyle,content_html:holder.innerHTML,text_content:holder.innerText||holder.textContent||'',scene_id:wrap.dataset.sceneId?entityId(wrap.dataset.sceneId):null},entityId(wrap.dataset.chapterId));wrap.after(newWrap);applyOutlineVisibility();placeCaret(newWrap.querySelector('.manuscript-block'),0);markDirty(entityId(wrap.dataset.chapterId));return;
   }
   if(event.key==='Backspace'){
-    const selection=getSelection();if(selection.rangeCount&&selection.isCollapsed){const range=selection.getRangeAt(0),offset=offsetIn(prose,range.startContainer,range.startOffset);if(offset===0){const wrap=prose.closest('.manuscript-block-wrap');let previous=wrap.previousElementSibling;while(previous&&(previous.classList.contains('ghost-scene-title')||previous.classList.contains('ghost-scene-end')||previous.classList.contains('book-chapter-heading')))previous=previous.previousElementSibling;if(state.viewMode==='scene-gap'&&previous?.classList.contains('scene-gap-hidden')){event.preventDefault();return}if(previous?.classList.contains('manuscript-block-wrap')&&entityId(previous.dataset.chapterId)===entityId(wrap.dataset.chapterId)&&previous.querySelector('.manuscript-block')){event.preventDefault();recordUndo([entityId(wrap.dataset.chapterId)],true);const target=previous.querySelector('.manuscript-block'),length=target.innerText.length;while(prose.firstChild)target.appendChild(prose.firstChild);wrap.remove();placeCaret(target,length);markDirty(entityId(previous.dataset.chapterId))}}}
+    const selection=getSelection();if(selection.rangeCount&&selection.isCollapsed){const range=selection.getRangeAt(0),offset=offsetIn(prose,range.startContainer,range.startOffset);if(offset===0){const wrap=prose.closest('.manuscript-block-wrap');let previous=manuscriptSibling(wrap,-1);while(previous&&(previous.classList.contains('ghost-scene-title')||previous.classList.contains('ghost-scene-end')||previous.classList.contains('book-chapter-heading')))previous=manuscriptSibling(previous,-1);if(state.viewMode==='scene-gap'&&previous?.classList.contains('scene-gap-hidden')){event.preventDefault();return}if(previous?.classList.contains('manuscript-block-wrap')&&entityId(previous.dataset.chapterId)===entityId(wrap.dataset.chapterId)&&previous.querySelector('.manuscript-block')){event.preventDefault();recordUndo([entityId(wrap.dataset.chapterId)],true);const target=previous.querySelector('.manuscript-block'),length=target.innerText.length;while(prose.firstChild)target.appendChild(prose.firstChild);wrap.remove();placeCaret(target,length);markDirty(entityId(previous.dataset.chapterId))}}}
   }
 });
 

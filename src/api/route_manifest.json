@@ -1,6 +1,6 @@
 {
   "schema": 3,
-  "generated_for": "10.5.98",
+  "generated_for": "10.5.112",
   "platform_domains": [
     {
       "module": "api.project_management",
@@ -305,28 +305,28 @@
           "method": "POST",
           "path": "/api/chapters/{cid}/dissolve",
           "function": "dissolve_chapter_boundary",
-          "line": 87,
+          "line": 124,
           "file": "src/api/manuscript/chapters.py"
         },
         {
           "method": "DELETE",
           "path": "/api/chapters/{cid}",
           "function": "delete_chapter",
-          "line": 180,
+          "line": 217,
           "file": "src/api/manuscript/chapters.py"
         },
         {
           "method": "DELETE",
           "path": "/api/chapters/{cid}/permanent",
           "function": "delete_chapter_permanently",
-          "line": 215,
+          "line": 252,
           "file": "src/api/manuscript/chapters.py"
         },
         {
           "method": "POST",
           "path": "/api/chapters/reorder",
           "function": "reorder_chapters",
-          "line": 249,
+          "line": 286,
           "file": "src/api/manuscript/chapters.py"
         },
         {
